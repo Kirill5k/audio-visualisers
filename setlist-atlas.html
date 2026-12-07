@@ -25,7 +25,7 @@
     <section class="section setlist-section">
       <label class="section-title" for="setlistInput">Setlist / track starts</label>
       <textarea id="setlistInput" rows="6" spellcheck="false" aria-describedby="setlistHint setlistStatus" placeholder="00:00 Artist - Opening track&#10;04:32 Artist - Next track&#10;01:02:15 Artist - Closing track"></textarea>
-      <p id="setlistHint" class="hint">One track per line: MM:SS or HH:MM:SS, then Artist - Title. A title on its own also works. Track starts mark all three overviews and update the title below them.</p>
+      <p id="setlistHint" class="hint">One track per line: MM:SS or HH:MM:SS, then Artist - Title. A title on its own also works. Track starts mark all three overviews and update the track number and title below them.</p>
       <p id="setlistStatus" class="hint" role="status" aria-live="polite">Paste a setlist to mark track starts.</p>
       <div class="control"><label class="control-head" for="markerSize"><span>Marker size</span><span id="markerSizeValue" class="value">10 px</span></label><input id="markerSize" type="range" min="4" max="24" step="1" value="10" data-suffix=" px"></div>
       <p class="hint">Setlists belong to the loaded audio file. Replacing or unloading it clears the setlist.</p>
@@ -38,14 +38,16 @@
     </section>
 
     <section class="section">
-      <div class="section-title">Track artist &amp; title</div>
+      <div class="section-title">Track text</div>
       <label class="color-row" for="alignment"><span>Text alignment</span><select id="alignment"><option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option></select></label>
+      <div class="control"><label class="control-head" for="numberSize"><span>Track number size</span><span id="numberSizeValue" class="value">116 px</span></label><input id="numberSize" type="range" min="20" max="180" step="1" value="116" data-suffix=" px"></div>
       <div class="control"><label class="control-head" for="artistSize"><span>Artist size</span><span id="artistSizeValue" class="value">40 px</span></label><input id="artistSize" type="range" min="12" max="64" step="1" value="40" data-suffix=" px"></div>
       <div class="control"><label class="control-head" for="artistWeight"><span>Artist weight</span><span id="artistWeightValue" class="value">450</span></label><input id="artistWeight" type="range" min="100" max="900" step="50" value="450"></div>
       <div class="control"><label class="control-head" for="titleSize"><span>Title size</span><span id="titleSizeValue" class="value">40 px</span></label><input id="titleSize" type="range" min="20" max="96" step="1" value="40" data-suffix=" px"></div>
       <div class="control"><label class="control-head" for="titleWeight"><span>Title weight</span><span id="titleWeightValue" class="value">450</span></label><input id="titleWeight" type="range" min="100" max="900" step="50" value="450"></div>
+      <div class="control"><label class="control-head" for="artistTitleGap"><span>Artist to title spacing</span><span id="artistTitleGapValue" class="value">8 px</span></label><input id="artistTitleGap" type="range" min="0" max="32" step="1" value="8" data-suffix=" px"></div>
       <div class="control"><label class="control-head" for="transitionDuration"><span>Track transition</span><span id="transitionDurationValue" class="value">6 s</span></label><input id="transitionDuration" type="range" min="1" max="10" step="0.5" value="6" data-suffix=" s"></div>
-      <p class="hint">Text erases before each track start and reveals after it, with a brief pause between. Sizes refer to the 1920 × 1080 composition.</p>
+      <p class="hint">The artist and title erase before each track start and reveal after it. The number changes at the track start. Sizes refer to the 1920 × 1080 composition.</p>
     </section>
 
     <section class="section">
@@ -61,7 +63,7 @@
       <label class="color-row" for="colorRemaining"><span>Remaining part</span><input id="colorRemaining" type="color" value="#d8d0bd"></label>
       <label class="color-row" for="colorLabels"><span>Labels &amp; active marker</span><input id="colorLabels" type="color" value="#f2f0e8"></label>
       <label class="color-row" for="colorArtist"><span>Artist</span><input id="colorArtist" type="color" value="#ffffff"></label>
-      <label class="color-row" for="colorTitle"><span>Track title</span><input id="colorTitle" type="color" value="#f2f0e8"></label>
+      <label class="color-row" for="colorTitle"><span>Track number &amp; title</span><input id="colorTitle" type="color" value="#f2f0e8"></label>
       <button id="resetColorsBtn" class="action glass" type="button">Reset colours</button>
     </section>
 

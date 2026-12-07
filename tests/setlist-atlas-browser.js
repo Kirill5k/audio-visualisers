@@ -38,7 +38,7 @@ function control(id, value, event = 'input') {
 
 function resetPresentation() {
   doc.querySelector('#resetColorsBtn').click();
-  for (const key of ['markerSize', 'titleSize', 'artistSize', 'titleWeight', 'artistWeight', 'transitionDuration', 'headers', 'labels']) control(key, SETLIST_DEFAULTS[key]);
+  for (const key of ['markerSize', 'numberSize', 'titleSize', 'artistSize', 'titleWeight', 'artistWeight', 'artistTitleGap', 'transitionDuration', 'headers', 'labels']) control(key, SETLIST_DEFAULTS[key]);
   control('alignment', 'left', 'change');
 }
 
@@ -84,6 +84,19 @@ async function runUI() {
   check('three overviews share drawable edges and progress positions', bounds.length === 3 && bounds.every(bound => bound.left === bounds[0].left && bound.right === bounds[0].right && bound.width === bounds[0].width && bound.progressX === bounds[0].progressX), bounds);
   const state = app.getState();
   check('every marker uses the same resolved horizontal bounds', state.scene.markers.length === 3 && state.scene.markers.every(marker => Math.abs(marker.x - (bounds[0].left + marker.time / state.duration * bounds[0].width)) < 1e-8), state.scene.markers);
+  const firstText = state.scene.text;
+  check('the track number starts at 01 and is left-aligned before both text lines', firstText.number === '01' && firstText.numberSize === 116 && firstText.numberX === bounds[0].left && firstText.numberX < firstText.artistX && firstText.artistX === firstText.titleX, firstText);
+  const defaultNumberPixels = pixels();
+  control('numberSize', 140); await app.renderAt(4);
+  const resizedNumber = app.getState().scene;
+  const uploadsFor = (scene, name) => scene.layers.find(layer => layer.name === name).uploads;
+  check('track number size changes only the number layer', resizedNumber.text.numberSize === 140 && pixels() !== defaultNumberPixels && uploadsFor(resizedNumber, 'nowPlaying') === uploadsFor(state.scene, 'nowPlaying'));
+  control('numberSize', 116); await app.renderAt(4);
+  const beforeSpacing = app.getState().scene;
+  control('artistTitleGap', 28); await app.renderAt(4);
+  const afterSpacing = app.getState().scene;
+  check('spacing moves the title by the selected distance and keeps the artist and number fixed', beforeSpacing.text.artistTitleGap === 8 && afterSpacing.text.artistTitleGap === 28 && afterSpacing.text.titleY - beforeSpacing.text.titleY === 20 && afterSpacing.text.artistY === beforeSpacing.text.artistY && uploadsFor(afterSpacing, 'trackNumber') === uploadsFor(beforeSpacing, 'trackNumber') && pixels() !== defaultNumberPixels);
+  control('artistTitleGap', SETLIST_DEFAULTS.artistTitleGap);
 
   for (const [id, preset] of Object.entries(SETLIST_COLOR_PRESETS)) {
     control('colorPreset', id, 'change'); await app.renderAt(4);
@@ -121,13 +134,23 @@ async function runUI() {
   check('incoming title reveals after the boundary', app.getState().scene.transition.phase === 'reveal' && app.getState().currentTrack.index === 1, app.getState().scene.transition);
   const revealPixels = pixels();
   await app.renderAt(6);
-  check('the exact boundary changes the active track during the blank interval', app.getState().currentTrack.index === 1 && app.getState().scene.text.title === '' && app.getState().scene.transition.phase === 'empty');
-  check('accessible announcement changes to the active artist and title', doc.querySelector('#currentTrackAnnouncement').textContent === 'Second Artist — New Frequency');
-  await app.renderAt(4.5); check('backward seeks reproduce erase pixels exactly', pixels() === erasePixels);
+  check('the number changes to 02 at the track start while the title is blank', app.getState().scene.text.number === '02' && app.getState().scene.text.title === '' && app.getState().scene.transition.phase === 'empty');
+  check('accessible announcement includes the new track number, artist and title', doc.querySelector('#currentTrackAnnouncement').textContent === 'Track 02. Second Artist — New Frequency');
+  await app.renderAt(4.5); check('backward seeks restore 01 and reproduce erase pixels exactly', app.getState().scene.text.number === '01' && pixels() === erasePixels);
   await app.renderAt(7.5); check('forward seeks reproduce reveal pixels exactly', pixels() === revealPixels);
   const uploads = app.getState().scene.layers.map(layer => layer.uploads);
   await app.renderAt(7.5);
   check('repeated identical rendering reuses all text textures', JSON.stringify(uploads) === JSON.stringify(app.getState().scene.layers.map(layer => layer.uploads)));
+
+  control('setlistInput', Array.from({ length: 100 }, (_, index) => `${Math.floor(index / 60)}:${String(index % 60).padStart(2, '0')} Artist - Title`).join('\n'));
+  for (const alignment of ['left', 'center', 'right']) {
+    control('alignment', alignment, 'change'); await app.renderAt(98.9);
+    const before = app.getState().scene;
+    await app.renderAt(99);
+    const after = app.getState().scene;
+    check(`${alignment} text and number anchors stay in place from 99 to 100`, before.text.number === '99' && after.text.number === '100' && before.text.numberX === after.text.numberX && uploadsFor(before, 'nowPlaying') === uploadsFor(after, 'nowPlaying') && uploadsFor(before, 'trackNumber') < uploadsFor(after, 'trackNumber'));
+  }
+  control('setlistInput', TRACKS); resetPresentation();
 
   for (const key of ['headers', 'labels']) control(key, false);
   await app.renderAt(4);
@@ -138,7 +161,7 @@ async function runUI() {
   control('setlistInput', '00:04 Björk — Jóga 🌌\n00:06 Artist - <img src=x>');
   control('transitionDuration', 1);
   await app.renderAt(2);
-  check('no title is shown before the first track start', app.getState().currentTrack.index === -1 && app.getState().scene.text.title === '');
+  check('no track number or title is shown before the first track start', app.getState().scene.text.number === '' && app.getState().scene.text.title === '');
   await app.renderAt(5);
   check('Unicode artist and title survive parsing and display', app.getState().currentTrack.artist === 'Björk' && app.getState().scene.text.fullTitle === 'Jóga 🌌');
   await app.renderAt(7);
@@ -220,7 +243,7 @@ async function sampleTiming(blob) {
   throw new Error('MP4 has no video sample timing table.');
 }
 
-async function videoFrame(video, seconds) {
+async function videoFrame(video, seconds, textStart) {
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => { cleanup(); reject(new Error('Video frame decode timed out.')); }, 10000);
     const cleanup = () => { clearTimeout(timer); video.removeEventListener('seeked', done); };
@@ -231,13 +254,16 @@ async function videoFrame(video, seconds) {
   const context = crop.getContext('2d', { willReadFrequently:true });
   context.drawImage(video, 0, video.videoHeight * .75, video.videoWidth, video.videoHeight * .25, 0, 0, crop.width, crop.height);
   const data = context.getImageData(0, 0, crop.width, crop.height).data;
-  let hash = 2166136261, lit = 0;
+  const splitX = Math.floor(textStart * crop.width / video.videoWidth);
+  let numberHash = 2166136261, numberLit = 0, titleLit = 0;
   for (let index = 0; index < data.length; index += 4) {
     const brightness = data[index] + data[index + 1] + data[index + 2];
-    hash = Math.imul(hash ^ brightness, 16777619);
-    if (brightness > 80) lit++;
+    if ((index / 4) % crop.width < splitX) {
+      numberHash = Math.imul(numberHash ^ brightness, 16777619);
+      if (brightness > 80) numberLit++;
+    } else if (brightness > 80) titleLit++;
   }
-  return { hash:hash >>> 0, lit };
+  return { numberHash:numberHash >>> 0, numberLit, titleLit };
 }
 
 async function inspectVideo(blob) {
@@ -266,8 +292,9 @@ async function inspectVideo(blob) {
     const rms = Math.sqrt(energy / channel.length);
     check('audio remains non-silent while preview is muted and stays synchronized', rms > .001 && Math.abs(decoded.duration - video.duration) < .1, { rms, audioDuration:decoded.duration, videoDuration:video.duration });
   } finally { await audioContext.close(); }
-  const before = await videoFrame(video, .12), blank = await videoFrame(video, 3), after = await videoFrame(video, 5.8);
-  check('decoded video captures changing titles with a blank boundary', before.hash !== after.hash && before.lit > 20 && after.lit > 20 && blank.lit < Math.min(before.lit, after.lit) * .1, { before, blank, after });
+  const textStart = app.getState().scene.text.artistX - 4;
+  const before = await videoFrame(video, .12, textStart), boundary = await videoFrame(video, 3, textStart), after = await videoFrame(video, 5.8, textStart);
+  check('decoded video changes the number at the boundary while artist and title are blank', before.numberHash !== boundary.numberHash && boundary.numberLit > 20 && before.titleLit > 20 && after.titleLit > 20 && boundary.titleLit < Math.min(before.titleLit, after.titleLit) * .1, { before, boundary, after });
   video.currentTime = 0;
 }
 
@@ -275,7 +302,7 @@ async function runExport() {
   check('browser supports offline WebCodecs MP4 export', Boolean(win.VideoEncoder && win.AudioEncoder && win.offlineExport));
   await app.pause(); await app.loadFile(await reference());
   resetPresentation(); control('setlistInput', '00:00 First Artist - Opening Signal\n00:06 Second Artist - New Frequency');
-  control('titleWeight', 800); control('artistWeight', 300);
+  control('titleWeight', 800); control('artistWeight', 300); control('artistTitleGap', 28);
   if (!app.getState().muted) doc.querySelector('#muteBtn').click();
   await app.renderAt(4.25);
   const before = snapshot(), file = memoryFile();
@@ -288,7 +315,7 @@ async function runExport() {
   const cancelledFile = memoryFile(), cancelBefore = snapshot();
   const pending = app.exportClip({ start:3, duration:6, writable:cancelledFile });
   await until(() => app.getState().exporting, 'Cancellation export never started.');
-  check('export locks configuration controls', doc.querySelector('#markerSize').disabled && doc.querySelector('#setlistInput').disabled && doc.querySelector('#exportBtn').disabled);
+  check('export locks configuration controls', doc.querySelector('#markerSize').disabled && doc.querySelector('#artistTitleGap').disabled && doc.querySelector('#setlistInput').disabled && doc.querySelector('#exportBtn').disabled);
   doc.querySelector('#exportCancelBtn').click();
   const cancelled = await pending; await tick(100);
   check('cancellation stops rendering and aborts its destination', cancelled.reason === 'cancelled' && cancelledFile.aborted && !cancelledFile.closed, cancelled);

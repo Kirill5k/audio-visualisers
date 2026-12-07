@@ -15,7 +15,7 @@ window.setlistAtlas = await createSpectralPlayer({
   historySeconds: 1,
   previewAspect: 16 / 9,
   motionAnalysis: false,
-  controls: ['markerSize', 'progressHeight', 'titleSize', 'titleWeight', 'artistSize', 'artistWeight', 'transitionDuration', 'headers', 'labels'],
+  controls: ['markerSize', 'progressHeight', 'numberSize', 'titleSize', 'titleWeight', 'artistSize', 'artistWeight', 'artistTitleGap', 'transitionDuration', 'headers', 'labels'],
   quality: { fftSize: 0, frequencyBins: 0, rtaFftSize: 0, analysisFps: 60, overviewCount: 3 },
   extend(player) {
     const { audio, bind } = player;
@@ -27,8 +27,8 @@ window.setlistAtlas = await createSpectralPlayer({
       const key = JSON.stringify([current.index, current.title, current.artist]);
       if (key === announcementKey) return;
       announcementKey = key;
-      $('currentTrackAnnouncement').textContent = current.index < 0 ? ''
-        : current.artist ? `${current.artist} — ${current.title}` : current.title;
+      const description = current.artist ? `${current.artist} — ${current.title}` : current.title;
+      $('currentTrackAnnouncement').textContent = current.number ? `Track ${current.number}. ${description}` : '';
     }
 
     function applyColors(colors) {

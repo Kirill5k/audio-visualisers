@@ -2,14 +2,14 @@ import * as THREE from 'three';
 import { createWaveformMinimap, rectToWorld } from '../monitor-charts.js';
 import { formatTrackTime } from '../atlas/signal-atlas-setlist.js';
 import { splitTrackTitle, sampleTrackTransition, animatedTrackText } from './setlist-model.js';
-import { resolveSetlistColors } from './setlist-settings.js';
+import { resolveSetlistColors, SETLIST_DEFAULTS } from './setlist-settings.js';
 
 const WIDTH = 1920, HEIGHT = 1080, ASPECT = WIDTH / HEIGHT;
 const FONT = '"Inter", sans-serif';
 const RECTS = Object.freeze({
   signal: { x: .06, y: .13, w: .88, h: .1188 },
   pulse: { x: .06, y: .35, w: .88, h: .14 },
-  title: { x: .05, y: .77, w: .9, h: .215 },
+  title: { x: .05, y: .77, w: .9, h: .23 },
 });
 // All horizontal measurements come from the waveform's resolved bounds, including
 // its internal gutter. No independent percentage mapping for the bar or markers.
@@ -18,6 +18,12 @@ const LEFT = (BOX.left + 50) * WIDTH / 100;
 const RIGHT = (BOX.right + 50) * WIDTH / 100;
 const SPAN = RIGHT - LEFT;
 const BAR_Y = HEIGHT * .64;
+const NUMBER_WIDTH = 148;
+const NUMBER_WEIGHT = 400;
+const TEXT_LEFT = LEFT + NUMBER_WIDTH + 4;
+const TEXT_WIDTH = RIGHT - TEXT_LEFT;
+const TEXT_TOP = .79 * HEIGHT;
+const TRACK_CENTER_Y = TEXT_TOP + 51;
 const clamp = (value, min, max, fallback) => Number.isFinite(Number(value))
   ? Math.max(min, Math.min(max, Number(value))) : fallback;
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
@@ -30,15 +36,15 @@ export function createSetlistAtlasScene(stage, settings = {}) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NoToneMapping;
   stage.appendChild(renderer.domElement);
-  renderer.domElement.setAttribute('aria-label', 'Three synchronized track overviews with track-start markers, current artist and title');
+  renderer.domElement.setAttribute('aria-label', 'Three synchronized track overviews with track-start markers, current track number, artist and title');
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-50, 50, 50 / ASPECT, -50 / ASPECT, -10, 10);
   camera.position.z = 5;
   let width = WIDTH, height = HEIGHT, ratio = 1, disposed = false;
   let time = 0, duration = 0, progress = 0, colorsKey = '';
   let colors = resolveSetlistColors(settings);
-  let currentTrack = { index: -1, title: '', artist: '' };
-  let textState = null, transition = sampleTrackTransition([], 0);
+  let currentTrack = { index: -1, number: '', title: '', artist: '' };
+  let numberState = null, textState = null, transition = sampleTrackTransition([], 0);
   let markerPositions = [];
   let textLayoutKey = '', textLayout = null;
 
@@ -76,8 +82,9 @@ export function createSetlistAtlasScene(stage, settings = {}) {
     makeLayer('pulseMarkers', { x: .05, y: .48, w: .9, h: .05 }),
     makeLayer('barMarkers', { x: .05, y: .61, w: .9, h: .06 }),
   ];
-  const titleLayer = makeLayer('nowPlaying', RECTS.title);
-  const layers = [...headers, ...markers, titleLayer];
+  const numberLayer = makeLayer('trackNumber', { ...RECTS.title, x: LEFT / WIDTH, w: NUMBER_WIDTH / WIDTH });
+  const titleLayer = makeLayer('nowPlaying', { ...RECTS.title, x: TEXT_LEFT / WIDTH, w: TEXT_WIDTH / WIDTH });
+  const layers = [...headers, ...markers, numberLayer, titleLayer];
   const caretY = [RECTS.signal, RECTS.pulse].map(rect => {
     const box = rectToWorld(rect, ASPECT);
     return (50 / ASPECT - box.bottom) * WIDTH / 100 + 8;
@@ -168,53 +175,70 @@ export function createSetlistAtlasScene(stage, settings = {}) {
     }));
   }
 
-  function fitText(value, size, weight) {
-    const ctx = titleLayer.ctx;
-    ctx.font = `${weight} ${size}px ${FONT}`;
-    if (ctx.measureText(value).width <= SPAN) return value;
+  function fitText(ctx, value, maxWidth) {
+    if (ctx.measureText(value).width <= maxWidth) return value;
     const graphemes = Array.from(segmenter.segment(value), item => item.segment);
     let low = 0, high = graphemes.length;
     while (low < high) {
       const middle = Math.ceil((low + high) / 2);
-      if (ctx.measureText(graphemes.slice(0, middle).join('') + '…').width <= SPAN) low = middle;
+      if (ctx.measureText(graphemes.slice(0, middle).join('') + '…').width <= maxWidth) low = middle;
       else high = middle - 1;
     }
     return graphemes.slice(0, low).join('') + '…';
   }
 
-  function drawTrack(entries) {
-    const entry = entries[transition.displayIndex];
-    const track = entry ? splitTrackTitle(entry.title) : { title: '', artist: '' };
+  function drawNumber() {
+    const { number } = currentTrack;
+    const numberSize = clamp(settings.numberSize, 20, 180, SETLIST_DEFAULTS.numberSize);
+    paint(numberLayer, `${number}|${numberSize}|${colors.title}`, ctx => {
+      numberState = { number, numberSize, numberX: LEFT };
+      if (!number) return;
+      ctx.font = `${NUMBER_WEIGHT} ${numberSize}px ${FONT}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      const { actualBoundingBoxAscent, actualBoundingBoxDescent } = ctx.measureText(number);
+      const baseline = TRACK_CENTER_Y + (actualBoundingBoxAscent - actualBoundingBoxDescent) / 2;
+      ctx.fillStyle = colors.title;
+      ctx.fillText(number, LEFT, baseline, NUMBER_WIDTH);
+    });
+  }
+
+  function drawTrack() {
+    const { title: titleText, artist: artistText } = currentTrack;
     const titleSize = clamp(settings.titleSize, 20, 96, 40);
     const artistSize = clamp(settings.artistSize, 12, 64, 40);
     const titleWeight = clamp(settings.titleWeight, 100, 900, 450);
     const artistWeight = clamp(settings.artistWeight, 100, 900, 450);
+    const artistTitleGap = clamp(settings.artistTitleGap, 0, 32, SETLIST_DEFAULTS.artistTitleGap);
     const alignment = ['left', 'center', 'right'].includes(settings.alignment) ? settings.alignment : 'left';
-    const layoutKey = JSON.stringify([track, titleSize, artistSize, titleWeight, artistWeight, alignment]);
+    const layoutKey = JSON.stringify([titleText, artistText, titleSize, artistSize, titleWeight, artistWeight, alignment]);
     if (layoutKey !== textLayoutKey) {
       textLayoutKey = layoutKey;
-      textLayout = {};
-      for (const [name, size, weight] of [['title', titleSize, titleWeight], ['artist', artistSize, artistWeight]]) {
-        const full = fitText(track[name], size, weight);
-        const textWidth = titleLayer.ctx.measureText(full).width;
-        const x = alignment === 'right' ? RIGHT - textWidth : alignment === 'center' ? LEFT + (SPAN - textWidth) / 2 : LEFT;
-        textLayout[name] = { full, x, width: textWidth, size, weight };
-      }
+      const ctx = titleLayer.ctx;
+      const align = alignment === 'right' ? 1 : alignment === 'center' ? .5 : 0;
+      const measureLine = (value, size, weight) => {
+        ctx.font = `${weight} ${size}px ${FONT}`;
+        const full = fitText(ctx, value, TEXT_WIDTH);
+        const x = TEXT_LEFT + (TEXT_WIDTH - ctx.measureText(full).width) * align;
+        return { full, x };
+      };
+      textLayout = {
+        artist: measureLine(artistText, artistSize, artistWeight),
+        title: measureLine(titleText, titleSize, titleWeight),
+      };
     }
-    const displayed = {
+    const artistY = TEXT_TOP + artistSize - 2;
+    const titleY = artistText ? TEXT_TOP + artistSize * 1.15 + artistTitleGap + titleSize : TRACK_CENTER_Y + titleSize / 3;
+    textState = {
       title: animatedTrackText(textLayout.title.full, transition),
       artist: animatedTrackText(textLayout.artist.full, transition),
+      fullTitle: textLayout.title.full, fullArtist: textLayout.artist.full,
+      alignment, titleSize, artistSize, titleWeight, artistWeight, artistTitleGap,
+      titleX: textLayout.title.x, artistX: textLayout.artist.x, titleY, artistY,
     };
-    textState = { ...displayed, fullTitle: textLayout.title.full, fullArtist: textLayout.artist.full,
-      alignment, titleSize, artistSize, titleWeight, artistWeight, titleX: textLayout.title.x, artistX: textLayout.artist.x };
     paint(titleLayer, JSON.stringify([textState, colors.title, colors.artist]), ctx => {
-      ctx.save();
-      ctx.beginPath(); ctx.rect(LEFT, RECTS.title.y * HEIGHT, SPAN, RECTS.title.h * HEIGHT); ctx.clip();
-      const top = .79 * HEIGHT;
-      label(ctx, displayed.artist, textLayout.artist.x, top + artistSize, artistSize, colors.artist, 'left', artistWeight);
-      const titleTop = track.artist ? top + artistSize * 1.15 + 16 : top;
-      label(ctx, displayed.title, textLayout.title.x, titleTop + titleSize, titleSize, colors.title, 'left', titleWeight);
-      ctx.restore();
+      label(ctx, textState.artist, textState.artistX, artistY, artistSize, colors.artist, 'left', artistWeight);
+      label(ctx, textState.title, textState.titleX, titleY, titleSize, colors.title, 'left', titleWeight);
     });
   }
 
@@ -238,7 +262,8 @@ export function createSetlistAtlasScene(stage, settings = {}) {
     const entries = duration ? (settings.setlist || []) : [];
     transition = sampleTrackTransition(entries, time, { duration: settings.transitionDuration });
     const active = entries[transition.activeIndex];
-    currentTrack = { index: transition.activeIndex, ...(active ? splitTrackTitle(active.title) : { title: '', artist: '' }) };
+    const number = active ? String(transition.activeIndex + 1).padStart(2, '0') : '';
+    currentTrack = { index: transition.activeIndex, number, ...(active ? splitTrackTitle(active.title) : { title: '', artist: '' }) };
     updateColors();
     for (const waveform of waveforms) waveform.update({ progress });
     const barHeight = clamp(settings.progressHeight, 1, 40, 4) * 100 / WIDTH;
@@ -246,7 +271,7 @@ export function createSetlistAtlasScene(stage, settings = {}) {
     bars[1].visible = progress > 0;
     bars[1].scale.set(BOX.width * progress, barHeight, 1);
     bars[1].position.set(BOX.left + BOX.width * progress / 2, barWorldY, .01);
-    drawHeaders(); drawMarkers(entries); drawTrack(entries);
+    drawHeaders(); drawMarkers(entries); drawNumber(); drawTrack();
     renderer.render(scene, camera);
   }
 
@@ -270,7 +295,7 @@ export function createSetlistAtlasScene(stage, settings = {}) {
     getCurrentTrack: () => ({ ...currentTrack }),
     getInfo: () => ({
       time, duration, progress, activeIndex: transition.activeIndex, currentTrack: { ...currentTrack },
-      transition: { ...transition }, text: textState && { ...textState }, colors: { ...colors },
+      transition: { ...transition }, text: textState && { ...numberState, ...textState }, colors: { ...colors },
       overviewBounds: ['signal', 'pulse', 'progress'].map(style => ({ style, left: LEFT, right: RIGHT, width: SPAN, progressX: LEFT + progress * SPAN })),
       rectangles: RECTS, barY: BAR_Y, markerSize: clamp(settings.markerSize, 4, 24, 10),
       markers: markerPositions.map(marker => ({ ...marker })), markerCount: markerPositions.length,
