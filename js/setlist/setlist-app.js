@@ -15,7 +15,7 @@ window.setlistAtlas = await createSpectralPlayer({
   historySeconds: 1,
   previewAspect: 16 / 9,
   motionAnalysis: false,
-  controls: ['markerSize', 'progressHeight', 'numberSize', 'titleSize', 'titleWeight', 'artistSize', 'artistWeight', 'artistTitleGap', 'transitionDuration', 'headers', 'labels'],
+  controls: ['markerSize', 'colorLineMarker', 'progressHeight', 'numberSize', 'titleSize', 'titleWeight', 'artistSize', 'artistWeight', 'artistTitleGap', 'transitionDuration', 'headers', 'labels'],
   quality: { fftSize: 0, frequencyBins: 0, rtaFftSize: 0, analysisFps: 60, overviewCount: 3 },
   extend(player) {
     const { audio, bind } = player;
@@ -65,6 +65,12 @@ window.setlistAtlas = await createSpectralPlayer({
     }
 
     bind('setlistInput', 'input', () => { if (!player.locked) updateSetlist(); });
+    bind('markerType', 'change', event => {
+      if (player.locked || !['triangle', 'line'].includes(event.target.value)) return;
+      settings.markerType = event.target.value;
+      $('lineMarkerColorControl').hidden = settings.markerType !== 'line';
+      player.invalidate();
+    });
     bind('alignment', 'change', event => {
       if (player.locked || !['left', 'center', 'right'].includes(event.target.value)) return;
       settings.alignment = event.target.value;
@@ -85,7 +91,12 @@ window.setlistAtlas = await createSpectralPlayer({
     });
 
     return {
-      initialize() { applyColors(SETLIST_COLOR_PRESETS.original.colors); updateSetlist(); },
+      initialize() {
+        $('markerType').value = settings.markerType;
+        $('colorLineMarker').value = settings.colorLineMarker;
+        applyColors(SETLIST_COLOR_PRESETS.original.colors);
+        updateSetlist();
+      },
       onTrackLoaded: ({ replacingTrack }) => updateSetlist({ clear: replacingTrack }),
       onReset: updateSetlist,
       onRender: updateAnnouncement,

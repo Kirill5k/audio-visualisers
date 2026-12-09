@@ -38,7 +38,8 @@ function control(id, value, event = 'input') {
 
 function resetPresentation() {
   doc.querySelector('#resetColorsBtn').click();
-  for (const key of ['markerSize', 'numberSize', 'titleSize', 'artistSize', 'titleWeight', 'artistWeight', 'artistTitleGap', 'transitionDuration', 'headers', 'labels']) control(key, SETLIST_DEFAULTS[key]);
+  for (const key of ['markerSize', 'colorLineMarker', 'numberSize', 'titleSize', 'artistSize', 'titleWeight', 'artistWeight', 'artistTitleGap', 'transitionDuration', 'headers', 'labels']) control(key, SETLIST_DEFAULTS[key]);
+  control('markerType', SETLIST_DEFAULTS.markerType, 'change');
   control('alignment', 'left', 'change');
 }
 
@@ -84,13 +85,59 @@ async function runUI() {
   check('three overviews share drawable edges and progress positions', bounds.length === 3 && bounds.every(bound => bound.left === bounds[0].left && bound.right === bounds[0].right && bound.width === bounds[0].width && bound.progressX === bounds[0].progressX), bounds);
   const state = app.getState();
   check('every marker uses the same resolved horizontal bounds', state.scene.markers.length === 3 && state.scene.markers.every(marker => Math.abs(marker.x - (bounds[0].left + marker.time / state.duration * bounds[0].width)) < 1e-8), state.scene.markers);
-  const firstText = state.scene.text;
+  const uploadsFor = (scene, name) => scene.layers.find(layer => layer.name === name).uploads;
+  const trianglePixels = pixels();
+  const lineColorControl = doc.getElementById('lineMarkerColorControl');
+  check('triangle mode hides the line colour picker', win.getComputedStyle(lineColorControl).display === 'none');
+  control('markerType', 'line', 'change'); await app.renderAt(4);
+  check('line mode shows its colour picker directly below Marker size', win.getComputedStyle(lineColorControl).display !== 'none'
+    && doc.getElementById('markerSize').closest('.control').nextElementSibling === lineColorControl);
+  const lineState = app.getState();
+  check('line mode repaints both waveform markers at the same positions and leaves the progress dots in place', lineState.settings.markerType === 'line' && pixels() !== trianglePixels
+    && JSON.stringify(lineState.scene.markers) === JSON.stringify(state.scene.markers)
+    && ['signalMarkers', 'pulseMarkers'].every(name => uploadsFor(lineState.scene, name) > uploadsFor(state.scene, name))
+    && uploadsFor(lineState.scene, 'barMarkers') === uploadsFor(state.scene, 'barMarkers'));
+
+  control('colorLineMarker', '#00ff00'); await app.renderAt(4);
+  const frame = canvas();
+  const { signal, pulse } = state.scene.rectangles;
+  const pulseSeamY = pulse.y + pulse.h * .71;
+  const pulseLineY = pulseSeamY + .01;
+  const markerX = Math.round(state.scene.markers[1].x / 1920 * frame.width);
+  const sample = document.createElement('canvas');
+  sample.width = 5; sample.height = 1;
+  const sampleContext = sample.getContext('2d', { willReadFrequently: true });
+  const lineIsGreen = y => {
+    sampleContext.drawImage(frame, markerX - 2, Math.round(y * frame.height), 5, 1, 0, 0, 5, 1);
+    const channels = sampleContext.getImageData(0, 0, 5, 1).data;
+    return channels.some((value, index) => index % 4 === 1 && value - Math.max(channels[index - 1], channels[index + 1]) > 70);
+  };
+  const recoloured = app.getState();
+  check('the selected colour paints the lines on both waveforms', lineIsGreen(signal.y + signal.h * .45) && lineIsGreen(pulseLineY)
+    && uploadsFor(recoloured.scene, 'barMarkers') === uploadsFor(lineState.scene, 'barMarkers'));
+  check('Pulse lines start at the horizontal seam and stay within the reflection', !lineIsGreen(pulseSeamY - .004)
+    && lineIsGreen(pulseSeamY + .004) && lineIsGreen(pulse.y + pulse.h - .011) && !lineIsGreen(pulse.y + pulse.h));
+  control('markerSize', 1); await app.renderAt(4);
+  check('the marker size slider and scene accept 1 px', doc.getElementById('markerSizeValue').textContent === '1 px'
+    && app.getState().scene.markerSize === 1);
+  control('markerSize', SETLIST_DEFAULTS.markerSize);
+  control('colorPreset', 'ocean', 'change'); await app.renderAt(4);
+  check('the line colour is independent of the palette preset', app.getState().settings.colorLineMarker === '#00ff00'
+    && lineIsGreen(pulseLineY));
+  doc.querySelector('#resetColorsBtn').click();
+  control('markerType', 'triangle', 'change'); await app.renderAt(4);
+  check('switching back hides the picker and restores the triangle rendering', win.getComputedStyle(lineColorControl).display === 'none' && pixels() === trianglePixels);
+  control('markerType', 'line', 'change');
+  check('returning to line mode keeps the selected colour', doc.getElementById('colorLineMarker').value === '#00ff00');
+  control('markerType', 'triangle', 'change'); await app.renderAt(4);
+
+  const defaultNumberScene = app.getState().scene;
+  const firstText = defaultNumberScene.text;
   check('the track number starts at 01 and is left-aligned before both text lines', firstText.number === '01' && firstText.numberSize === 116 && firstText.numberX === bounds[0].left && firstText.numberX < firstText.artistX && firstText.artistX === firstText.titleX, firstText);
   const defaultNumberPixels = pixels();
   control('numberSize', 140); await app.renderAt(4);
   const resizedNumber = app.getState().scene;
-  const uploadsFor = (scene, name) => scene.layers.find(layer => layer.name === name).uploads;
-  check('track number size changes only the number layer', resizedNumber.text.numberSize === 140 && pixels() !== defaultNumberPixels && uploadsFor(resizedNumber, 'nowPlaying') === uploadsFor(state.scene, 'nowPlaying'));
+  check('track number size changes only the number layer', resizedNumber.text.numberSize === 140 && pixels() !== defaultNumberPixels && uploadsFor(resizedNumber, 'nowPlaying') === uploadsFor(defaultNumberScene, 'nowPlaying'));
   control('numberSize', 116); await app.renderAt(4);
   const beforeSpacing = app.getState().scene;
   control('artistTitleGap', 28); await app.renderAt(4);
@@ -103,8 +150,9 @@ async function runUI() {
     check(`${preset.label} preset updates all five colours`, Object.entries(preset.colors).every(([key, value]) => app.getState().settings[key].toLowerCase() === value.toLowerCase()));
   }
   for (const [key, value] of Object.entries({ colorElapsed:'#112233', colorRemaining:'#667788', colorLabels:'#aabbcc', colorTitle:'#fedcba', colorArtist:'#cdefab' })) control(key, value);
-  await app.renderAt(4);
+  await app.renderAt(7.5);
   check('manual edits select Custom and update all canvas colour roles', doc.querySelector('#colorPreset').value === 'custom' && JSON.stringify(app.getState().scene.colors) === JSON.stringify({ elapsed:'#112233', remaining:'#667788', labels:'#AABBCC', title:'#FEDCBA', artist:'#CDEFAB' }), app.getState().scene.colors);
+  check('past, active and upcoming markers use the elapsed, labels and remaining colours', app.getState().scene.markers.map(marker => marker.color).join(' ') === '#112233 #AABBCC #667788');
   doc.querySelector('#resetColorsBtn').click();
   check('Reset colours restores Original', doc.querySelector('#colorPreset').value === 'original' && app.getState().settings.colorElapsed === SETLIST_DEFAULTS.colorElapsed);
 
@@ -302,6 +350,8 @@ async function runExport() {
   check('browser supports offline WebCodecs MP4 export', Boolean(win.VideoEncoder && win.AudioEncoder && win.offlineExport));
   await app.pause(); await app.loadFile(await reference());
   resetPresentation(); control('setlistInput', '00:00 First Artist - Opening Signal\n00:06 Second Artist - New Frequency');
+  control('markerType', 'line', 'change');
+  control('colorLineMarker', '#00ff00');
   control('titleWeight', 800); control('artistWeight', 300); control('artistTitleGap', 28);
   if (!app.getState().muted) doc.querySelector('#muteBtn').click();
   await app.renderAt(4.25);
@@ -315,7 +365,7 @@ async function runExport() {
   const cancelledFile = memoryFile(), cancelBefore = snapshot();
   const pending = app.exportClip({ start:3, duration:6, writable:cancelledFile });
   await until(() => app.getState().exporting, 'Cancellation export never started.');
-  check('export locks configuration controls', doc.querySelector('#markerSize').disabled && doc.querySelector('#artistTitleGap').disabled && doc.querySelector('#setlistInput').disabled && doc.querySelector('#exportBtn').disabled);
+  check('export locks configuration controls', ['markerType', 'markerSize', 'colorLineMarker', 'artistTitleGap', 'setlistInput', 'exportBtn'].every(id => doc.getElementById(id).disabled));
   doc.querySelector('#exportCancelBtn').click();
   const cancelled = await pending; await tick(100);
   check('cancellation stops rendering and aborts its destination', cancelled.reason === 'cancelled' && cancelledFile.aborted && !cancelledFile.closed, cancelled);

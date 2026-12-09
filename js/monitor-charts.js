@@ -389,6 +389,8 @@ export function createStereoMeters(scene, rect, resolution, options = {}) {
   };
 }
 
+export const REFLECTED_WAVEFORM_BASELINE = 0.27; // Measured in UV space from the bottom.
+
 export function createWaveformMinimap(scene, rect, options = {}) {
   const reflectedBars = options.style === 'reflected-bars';
   const group = new THREE.Group();
@@ -452,8 +454,9 @@ export function createWaveformMinimap(scene, rect, options = {}) {
         float aaY = max(fwidth(vUv.y) * 0.65, 0.00001);
         #ifdef REFLECTED_BARS
         // A tall body above the baseline with a shorter, dimmer reflection.
-        float upper = step(0.27, vUv.y);
-        float distanceFromBaseline = abs(vUv.y - 0.27);
+        const float baseline = ${REFLECTED_WAVEFORM_BASELINE};
+        float upper = step(baseline, vUv.y);
+        float distanceFromBaseline = abs(vUv.y - baseline);
         float barHeight = clamp(envelope * uEnvelopeScale, 0.0, 1.0) * mix(0.235, 0.70, upper);
         float coverage = smoothstep(-aaY, aaY, barHeight - distanceFromBaseline)
           * step(0.000001, envelope) * barCoverage;

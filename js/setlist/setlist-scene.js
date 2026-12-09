@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createWaveformMinimap, rectToWorld } from '../monitor-charts.js';
+import { createWaveformMinimap, rectToWorld, REFLECTED_WAVEFORM_BASELINE } from '../monitor-charts.js';
 import { formatTrackTime } from '../atlas/signal-atlas-setlist.js';
 import { splitTrackTitle, sampleTrackTransition, animatedTrackText } from './setlist-model.js';
 import { resolveSetlistColors, SETLIST_DEFAULTS } from './setlist-settings.js';
@@ -77,17 +77,21 @@ export function createSetlistAtlasScene(stage, settings = {}) {
   }
 
   const headers = [.075, .295, .565].map((y, index) => makeLayer(`header${index}`, { x: .06, y, w: .88, h: .04 }));
+  const pulseMarkers = makeLayer('pulseMarkers', { x: .05, y: RECTS.pulse.y, w: .9, h: .18 });
   const markers = [
-    makeLayer('signalMarkers', { x: .05, y: .24, w: .9, h: .05 }),
-    makeLayer('pulseMarkers', { x: .05, y: .48, w: .9, h: .05 }),
+    makeLayer('signalMarkers', { x: .05, y: RECTS.signal.y, w: .9, h: .16 }),
+    pulseMarkers,
     makeLayer('barMarkers', { x: .05, y: .61, w: .9, h: .06 }),
   ];
   const numberLayer = makeLayer('trackNumber', { ...RECTS.title, x: LEFT / WIDTH, w: NUMBER_WIDTH / WIDTH });
   const titleLayer = makeLayer('nowPlaying', { ...RECTS.title, x: TEXT_LEFT / WIDTH, w: TEXT_WIDTH / WIDTH });
   const layers = [...headers, ...markers, numberLayer, titleLayer];
-  const caretY = [RECTS.signal, RECTS.pulse].map(rect => {
+  const waveformMarkerBounds = [RECTS.signal, RECTS.pulse].map((rect, index) => {
     const box = rectToWorld(rect, ASPECT);
-    return (50 / ASPECT - box.bottom) * WIDTH / 100 + 8;
+    const top = HEIGHT / 2 - box.top * WIDTH / 100;
+    const bottom = HEIGHT / 2 - box.bottom * WIDTH / 100;
+    const lineTop = index === 1 ? bottom - (bottom - top) * REFLECTED_WAVEFORM_BASELINE : top;
+    return { triangleY: bottom + 8, lineTop, lineHeight: bottom - lineTop };
   });
 
   function resizeLayers() {
@@ -150,24 +154,32 @@ export function createSetlistAtlasScene(stage, settings = {}) {
   }
 
   function drawMarkers(entries) {
-    const size = clamp(settings.markerSize, 4, 24, 10);
+    const size = clamp(settings.markerSize, 1, 24, SETLIST_DEFAULTS.markerSize);
+    const line = settings.markerType === 'line';
+    const lineColor = settings.colorLineMarker ?? SETLIST_DEFAULTS.colorLineMarker;
     markerPositions = duration > 0 ? entries.map((entry, index) => ({
       time: entry.time, x: LEFT + Math.max(0, Math.min(1, entry.time / duration)) * SPAN,
       color: index === transition.activeIndex ? colors.labels : index < transition.activeIndex ? colors.elapsed : colors.remaining,
     })) : [];
     const key = JSON.stringify([markerPositions, size]);
-    markers.forEach((layer, index) => paint(layer, key, ctx => {
+    const waveformKey = line ? JSON.stringify([markerPositions.map(marker => marker.x), size, lineColor]) : key;
+    markers.forEach((layer, index) => paint(layer, index === 2 ? key : waveformKey, ctx => {
+      const bounds = waveformMarkerBounds[index];
+      const lineWidth = Math.max(1, size * (layer === pulseMarkers ? .4 : .25));
       for (const marker of markerPositions) {
-        ctx.fillStyle = marker.color;
+        ctx.fillStyle = bounds && line ? lineColor : marker.color;
         ctx.beginPath();
-        if (index === 2) {
+        if (!bounds) {
           ctx.arc(marker.x, BAR_Y, size / 2, 0, Math.PI * 2);
-          // A thin black edge keeps dots legible on the same-colour bar.
+          // A thin black edge keeps dots legible against the bar.
           ctx.strokeStyle = '#000000'; ctx.lineWidth = 3; ctx.stroke();
+        } else if (line) {
+          ctx.rect(marker.x - lineWidth / 2, bounds.lineTop, lineWidth, bounds.lineHeight);
         } else {
-          ctx.moveTo(marker.x, caretY[index]);
-          ctx.lineTo(marker.x - size / 2, caretY[index] + size * .65);
-          ctx.lineTo(marker.x + size / 2, caretY[index] + size * .65);
+          const tip = bounds.triangleY;
+          ctx.moveTo(marker.x, tip);
+          ctx.lineTo(marker.x - size / 2, tip + size * .65);
+          ctx.lineTo(marker.x + size / 2, tip + size * .65);
           ctx.closePath();
         }
         ctx.fill();
@@ -297,7 +309,7 @@ export function createSetlistAtlasScene(stage, settings = {}) {
       time, duration, progress, activeIndex: transition.activeIndex, currentTrack: { ...currentTrack },
       transition: { ...transition }, text: textState && { ...numberState, ...textState }, colors: { ...colors },
       overviewBounds: ['signal', 'pulse', 'progress'].map(style => ({ style, left: LEFT, right: RIGHT, width: SPAN, progressX: LEFT + progress * SPAN })),
-      rectangles: RECTS, barY: BAR_Y, markerSize: clamp(settings.markerSize, 4, 24, 10),
+      rectangles: RECTS, barY: BAR_Y, markerSize: clamp(settings.markerSize, 1, 24, SETLIST_DEFAULTS.markerSize),
       markers: markerPositions.map(marker => ({ ...marker })), markerCount: markerPositions.length,
       headers: settings.headers !== false, labels: settings.labels !== false,
       background: '#000000', labelFont: 'Inter', fontLoaded: document.fonts.check('500 16px "Inter"'),

@@ -27,7 +27,11 @@
       <textarea id="setlistInput" rows="6" spellcheck="false" aria-describedby="setlistHint setlistStatus" placeholder="00:00 Artist - Opening track&#10;04:32 Artist - Next track&#10;01:02:15 Artist - Closing track"></textarea>
       <p id="setlistHint" class="hint">One track per line: MM:SS or HH:MM:SS, then Artist - Title. A title on its own also works. Track starts mark all three overviews and update the track number and title below them.</p>
       <p id="setlistStatus" class="hint" role="status" aria-live="polite">Paste a setlist to mark track starts.</p>
-      <div class="control"><label class="control-head" for="markerSize"><span>Marker size</span><span id="markerSizeValue" class="value">10 px</span></label><input id="markerSize" type="range" min="4" max="24" step="1" value="10" data-suffix=" px"></div>
+      <label class="color-row" for="markerType"><span>Waveform marker</span><select id="markerType"><option value="triangle">Triangle</option><option value="line">Vertical line</option></select></label>
+      <div class="control"><label class="control-head" for="markerSize"><span>Marker size</span><span id="markerSizeValue" class="value">10 px</span></label><input id="markerSize" type="range" min="1" max="24" step="1" value="10" data-suffix=" px"></div>
+      <div id="lineMarkerColorControl" hidden>
+        <label class="color-row" for="colorLineMarker"><span>Line colour</span><input id="colorLineMarker" type="color" value="#d82d5a"></label>
+      </div>
       <p class="hint">Setlists belong to the loaded audio file. Replacing or unloading it clears the setlist.</p>
     </section>
 

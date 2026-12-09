@@ -16,7 +16,9 @@ export const SETLIST_COLOR_PRESETS = Object.freeze(Object.fromEntries(
 
 export const SETLIST_DEFAULTS = Object.freeze({
   ...SETLIST_COLOR_PRESETS.original.colors,
+  markerType: 'triangle',
   markerSize: 10,
+  colorLineMarker: '#D82D5A',
   progressHeight: 4,
   numberSize: 116,
   titleSize: 40,
