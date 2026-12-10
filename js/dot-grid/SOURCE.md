@@ -10,7 +10,7 @@ Adapted from [Vizz.fm by Mathew Preziotte](https://vizz.fm/app/?preset=Y29uZmlnL
 
 `dot-grid-scene.js` adapts the original Dot Grid hook's instanced sphere geometry, lighting, frequency mapping, wave/spiral/sphere deformation, smoothing and colour response into the repository's scene interface. `dot-grid-settings.js` retains all 18 original visualiser controls; `dot-grid-presets.js` retains the seven source records in the original variant order and preserves their source names. Sparse presets inherit the source defaults, including the postprocessing master switch.
 
-Playback and capture use this repository's existing modules: decoded-audio analysis from Mesh Grid, background and camera support from the other Vizz ports, Particle Dance postprocessing and slider modulation, and the recorder/export pipeline also used by Pulse Atlas. Preview and offline export step the same analysis and scene at 60 Hz. Seeking restarts temporal history at the chosen position, as in the other Vizz ports.
+Playback and capture use this repository's existing modules: decoded-audio analysis from Mesh Grid, background and camera support from the other Vizz ports, Particle Dance postprocessing and slider modulation, and the recorder/export pipeline also used by Atlas. Preview and offline export step the same analysis and scene at 60 Hz. Seeking restarts temporal history at the chosen position, as in the other Vizz ports.
 
 The page is served as a standalone entry point (`dot-grid.html`) with local companion modules. Three.js and MP4 Muxer load from the same pinned CDN versions used elsewhere in this project. No Vizz server or account is needed at runtime.
 
