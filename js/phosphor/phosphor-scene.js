@@ -72,6 +72,7 @@ export function createPhosphorAtlasScene(stage, settings = {}) {
     return {
       low: colorSetting(settings, 'colorLow', '#68c8bd'), mid: colorSetting(settings, 'colorMid', '#e3ad73'),
       high: colorSetting(settings, 'colorHigh', '#aaa3d7'), text: colorSetting(settings, 'colorText', '#eee9df'),
+      trace: colorSetting(settings, 'colorTrace', colorSetting(settings, 'colorText', '#eee9df')),
       guides: colorSetting(settings, 'colorGuides', '#8f999a'),
     };
   }
@@ -156,7 +157,7 @@ export function createPhosphorAtlasScene(stage, settings = {}) {
   }
 
   const scopeGlow = makeStrip(SCOPE_MAX_POINTS, colors.low, .16, 40, true);
-  const scopeCore = makeStrip(SCOPE_MAX_POINTS, colors.text, 1, 41);
+  const scopeCore = makeStrip(SCOPE_MAX_POINTS, colors.trace, 1, 41);
   const phosphor = Array.from({ length: SCOPE_MAX_TRACES - 1 }, (_, k) => makeStrip(SCOPE_MAX_POINTS, colors.low, .5, 39 - k));
 
   const tiles = TELEMETRY_CHANNELS.map((channel, index) => {
@@ -176,7 +177,7 @@ export function createPhosphorAtlasScene(stage, settings = {}) {
   });
 
   const minimap = createWaveformMinimap(scene, RECTS.overview, {
-    color: colors.text, playedColor: colors.low, playheadColor: colors.text,
+    color: colors.trace, playedColor: colors.low, playheadColor: colors.trace,
     style: 'reflected-bars', barWidth: 2.3, barGap: .55,
   });
 
@@ -352,7 +353,7 @@ export function createPhosphorAtlasScene(stage, settings = {}) {
           if (marker.time < 0 || marker.time >= duration) continue;
           const x = (box.left + 50 + marker.time / duration * box.width) * 19.2;
           ctx.globalAlpha = i === active ? 1 : marker.time < time ? .65 : .9;
-          ctx.fillStyle = i === active ? colors.text : colors.low;
+          ctx.fillStyle = i === active ? colors.trace : colors.low;
           ctx.beginPath();
           ctx.moveTo(x, tipY);
           ctx.lineTo(x + halfWidth, tipY + markerHeight);
@@ -417,7 +418,7 @@ export function createPhosphorAtlasScene(stage, settings = {}) {
       const sx0 = tile.x + TILE_W * TILE.sparkLeft, sx1 = tile.x + TILE_W - TILE.pad;
       const sy0 = tile.y + TILE.sparkTop, sy1 = tile.y + TILE_H - TILE.sparkBottom;
       const sources = channel.series || [channel.value];
-      const palette = channel.series ? bandColors() : [colors[channel.color] || colors.text];
+      const palette = channel.series ? bandColors() : [channel.color === 'text' ? colors.trace : colors[channel.color] || colors.trace];
       sources.forEach((source, s) => {
         const valueAt = f => { const r = history.get(f); return r ? source(r) : NaN; };
         const samples = latestFrame >= 0 ? sparklineSamples(valueAt, frame, seconds, { reduce: channel.reduce }) : [];
@@ -450,13 +451,13 @@ export function createPhosphorAtlasScene(stage, settings = {}) {
   }
 
   function updateColors() {
-    const nextKey = [settings.colorLow, settings.colorMid, settings.colorHigh, settings.colorText, settings.colorGuides].join('|');
+    const nextKey = [settings.colorLow, settings.colorMid, settings.colorHigh, settings.colorText, settings.colorTrace, settings.colorGuides].join('|');
     if (nextKey === colorsKey) return;
     colorsKey = nextKey;
     colors = resolveColors();
-    minimap.setColors({ color: colors.text, playedColor: colors.low, playheadColor: colors.text });
+    minimap.setColors({ color: colors.trace, playedColor: colors.low, playheadColor: colors.trace });
     scopeGlow.material.color.set(colors.low);
-    scopeCore.material.color.set(colors.text);
+    scopeCore.material.color.set(colors.trace);
     for (const strip of phosphor) strip.material.color.set(colors.low);
   }
 

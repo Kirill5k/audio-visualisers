@@ -151,7 +151,7 @@ export default {
             const rose = read.close >= read.open;
             d.text(ctx, `${rose ? '▲' : '▼'} ${signed(read.close - read.open, 2)} dB`, cursor, y + 16, { size: 10, color: rose ? p.low : p.mid });
           }
-          d.stroke(ctx, x + w - 190, y + 12, x + w - 170, y + 12, { color: p.text, alpha: .85, width: 1.2 });
+          d.stroke(ctx, x + w - 190, y + 12, x + w - 170, y + 12, { color: p.trace, alpha: .85, width: 1.2 });
           d.text(ctx, 'MA 4 s', x + w - 164, y + 16, { size: 9, color: p.text });
           d.stroke(ctx, x + w - 96, y + 12, x + w - 76, y + 12, { color: p.high, alpha: .9, width: 1.2 });
           d.text(ctx, 'MA 12 s', x + w - 70, y + 16, { size: 9, color: p.text });
@@ -202,7 +202,7 @@ export default {
         const bar = item.volume / loudest * (VOLUME.h - 6);
         p.rect(centre - BODY / 2, BOTTOM - bar, BODY, bar, color, .6);
       }
-      for (const [span, color, alpha] of [[8, c.text, .85], [24, c.high, .9]]) {
+      for (const [span, color, alpha] of [[8, c.trace, .85], [24, c.high, .9]]) {
         let count = 0;
         for (let i = span - 1; i < candles.length && count < MAX_CANDLES; i++) {
           let sum = 0;
@@ -229,8 +229,8 @@ export default {
         p.polyline(xs, ys, from, to + 1, 1.6, side, 1);
       }
       // Balance point and the band that holds the middle half of the energy.
-      p.dash(centre, g.y + 6, centre, floor, 1, c.text, .9, 3, 4);
-      p.line(depthX(live.lower), floor + 1.5, depthX(live.upper), floor + 1.5, 3, c.text, 1);
+      p.dash(centre, g.y + 6, centre, floor, 1, c.trace, .9, 3, 4);
+      p.line(depthX(live.lower), floor + 1.5, depthX(live.upper), floor + 1.5, 3, c.trace, 1);
     }
 
     return { layers, update, paint, info: () => info };

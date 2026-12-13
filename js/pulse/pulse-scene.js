@@ -66,8 +66,9 @@ export function createPulseAtlasScene(stage, settings = {}) {
     return {
       bands: [colorSetting(settings, 'colorLow', '#68c8bd'), colorSetting(settings, 'colorMid', '#e3ad73'), colorSetting(settings, 'colorHigh', '#aaa3d7')],
       text: colorSetting(settings, 'colorText', '#eee9df'),
+      trace: colorSetting(settings, 'colorTrace', colorSetting(settings, 'colorText', '#eee9df')),
       guides: colorSetting(settings, 'colorGuides', '#8f999a'),
-      overview: colorSetting(settings, 'colorText', '#eee9df'), played: colorSetting(settings, 'colorLow', '#68c8bd'),
+      overview: colorSetting(settings, 'colorTrace', colorSetting(settings, 'colorText', '#eee9df')), played: colorSetting(settings, 'colorLow', '#68c8bd'),
     };
   }
 
@@ -599,7 +600,7 @@ export function createPulseAtlasScene(stage, settings = {}) {
   }
 
   function updateColors() {
-    const nextKey = [settings.colorLow, settings.colorMid, settings.colorHigh, settings.colorText, settings.colorGuides].join('|');
+    const nextKey = [settings.colorLow, settings.colorMid, settings.colorHigh, settings.colorText, settings.colorTrace, settings.colorGuides].join('|');
     if (nextKey === colorsKey) return;
     colorsKey = nextKey;
     colors = resolveColors();

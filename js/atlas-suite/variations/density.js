@@ -2,12 +2,14 @@
 import * as THREE from 'three';
 import { GRID_ROWS, HISTOGRAM_BINS, hzRow, byteToDb } from '../suite-analysis-core.js';
 import { clamp, toDb, minus } from '../suite-dsp.js';
-import { rowsAt, liveTime, readTime } from '../suite-model.js';
+import { readTime } from '../suite-model.js';
+import { createDensitySpectrum, sampleDensityCurve } from './density-spectrum.js';
 import { rgb } from '../suite-painter.js';
 import { LEFT, RIGHT, AXIS_Y } from '../suite-draw.js';
 
 const PLOT = { x: 175, y: 140, w: 1030, h: 350 };
 const FLOOR_DB = -96, SECONDS = 4, COLUMNS = 480, CELLS = 175, GAMMA = .55;
+const CURVE_POINTS = (GRID_ROWS - 1) * 4 + 1;
 const HZ_TICKS = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
 const HIST = { x: 1300, y: 140, w: 505, h: 262 };
 const BINS = HISTOGRAM_BINS, MIDDLE = (BINS - 1) / 2, STEP = HIST.h / BINS, REACH = HIST.w / 2 - 8, CENTRE = HIST.x + HIST.w / 2;
@@ -25,7 +27,7 @@ const hex = ([r, g, b]) => `#${[r, g, b].map(value => Math.round(clamp(value) * 
  * the shared colour settings. */
 function heatStops(settings, palette) {
   if (settings.heatColors !== 'palette') return FIRE;
-  return ['#000000', hex(palette.rgb.high.map(value => value * .42)), palette.mid, palette.text];
+  return ['#000000', hex(palette.rgb.high.map(value => value * .42)), palette.mid, palette.trace];
 }
 
 export default {
@@ -55,9 +57,11 @@ export default {
     charts.add(heat);
 
     const density = new Float32Array(COLUMNS * CELLS), cellOf = new Float32Array(COLUMNS), hold = new Float32Array(GRID_ROWS);
-    const xs = new Float32Array(GRID_ROWS), ys = new Float32Array(GRID_ROWS);
+    const xs = new Float32Array(CURVE_POINTS), ys = new Float32Array(CURVE_POINTS);
+    const spectrum = new Float32Array(GRID_ROWS), maximum = new Float32Array(GRID_ROWS);
     const left = new Float32Array(BINS), right = new Float32Array(BINS), spare = [new Float32Array(BINS), new Float32Array(BINS)];
     let stops = [], stopsKey = '', info = {}, reading = { key: '' };
+    let spectrumModel = null, spectrumAt = null, spectrumTiming = '';
 
     function updateRamp(palette) {
       const next = heatStops(settings, palette), key = next.join();
@@ -130,11 +134,18 @@ export default {
 
     function update({ A, time, palette }) {
       updateRamp(palette);
+      const timing = `${settings.spectrumRise}:${settings.spectrumFall}`;
+      if (spectrumModel !== A || spectrumTiming !== timing) {
+        spectrumModel = A;
+        spectrumTiming = timing;
+        spectrumAt = A ? createDensitySpectrum(A, { riseMs: settings.spectrumRise, fallMs: settings.spectrumFall }) : null;
+      }
       if (!A) {
         if (!info.idle) { cells.fill(0); densityTexture.needsUpdate = true; }
         return info = { idle: true, stopsKey };
       }
       persistence(A, time);
+      spectrumAt(time, spectrum);
       const live = histogram(A, time, left, right);
       const read = readTime(time), key = `${read}`;
       if (reading.key !== key || reading.A !== A) reading = { A, key, ...histogram(A, read, spare[0], spare[1]) };
@@ -175,9 +186,9 @@ export default {
     function drawLegend(ctx) {
       const p = d.palette, { x, y } = LEGEND;
       if (!d.labels) return;
-      d.stroke(ctx, x, y - 4, x + 22, y - 4, { color: p.text, alpha: 1, width: 1.3 });
+      d.stroke(ctx, x, y - 4, x + 22, y - 4, { color: p.trace, alpha: 1, width: settings.spectrumWidth });
       d.text(ctx, 'LIVE', x + 28, y, { size: 9, color: p.text });
-      d.stroke(ctx, x + 64, y - 4, x + 86, y - 4, { color: p.mid, alpha: .9, width: 1 });
+      d.stroke(ctx, x + 64, y - 4, x + 86, y - 4, { color: p.mid, alpha: .9, width: settings.spectrumWidth });
       d.text(ctx, 'MAX', x + 92, y, { size: 9, color: p.text });
       const gradient = ctx.createLinearGradient(x + 130, 0, x + 190, 0);
       stops.forEach((stop, index) => gradient.addColorStop(index / (stops.length - 1), stop));
@@ -188,7 +199,7 @@ export default {
 
     const layers = [
       { name: 'guides', rect: [96, 92, 1728, 428], order: 'under', key: () => '', draw: drawGuides },
-      { name: 'legend', rect: [LEGEND.x - 4, LEGEND.y - 12, 250, 18], order: 'over', key: s => s.stopsKey, draw: drawLegend },
+      { name: 'legend', rect: [LEGEND.x - 4, LEGEND.y - 12, 250, 18], order: 'over', key: s => `${s.stopsKey}:${settings.spectrumWidth}`, draw: drawLegend },
       {
         name: 'limit', rect: [HIST.x + HIST.w - 60, levelY(.891) + 3, 62, 14], order: 'over', key: () => '',
         draw(ctx) { d.text(ctx, '−1 dB', HIST.x + HIST.w, levelY(.891) + 13, { size: 9, align: 'right', color: d.palette.mid }); },
@@ -209,13 +220,15 @@ export default {
 
     function paint(p, s, { palette }) {
       if (s.idle) return;
-      const { A, time, live } = s, c = palette.rgb;
-      const spectrum = rowsAt(A, liveTime(time));
+      const { A, live } = s, c = palette.rgb;
       p.clip(PLOT.x, PLOT.y, PLOT.w, PLOT.h);
-      for (let row = 0; row < GRID_ROWS; row++) { xs[row] = xOf(row); ys[row] = yOf(byteToDb(hold[row])); }
-      p.polyline(xs, ys, 0, GRID_ROWS, 1, c.mid, .75);
-      for (let row = 0; row < GRID_ROWS; row++) ys[row] = yOf(spectrum[row]);
-      p.polyline(xs, ys, 0, GRID_ROWS, 1.3, c.text, .95);
+      for (let row = 0; row < GRID_ROWS; row++) maximum[row] = byteToDb(hold[row]);
+      sampleDensityCurve(maximum, ys);
+      for (let i = 0; i < CURVE_POINTS; i++) { xs[i] = xOf(i / (CURVE_POINTS - 1) * (GRID_ROWS - 1)); ys[i] = yOf(ys[i]); }
+      p.polyline(xs, ys, 0, CURVE_POINTS, settings.spectrumWidth, c.mid, .75);
+      sampleDensityCurve(spectrum, ys);
+      for (let i = 0; i < CURVE_POINTS; i++) ys[i] = yOf(ys[i]);
+      p.polyline(xs, ys, 0, CURVE_POINTS, settings.spectrumWidth, c.trace, .95);
       p.unclip();
 
       // One band per bin, coloured on the same ramp as the persistence spectrum.
@@ -235,7 +248,7 @@ export default {
       // Whole-track outline.
       for (const side of [-1, 1]) {
         for (let bin = 0; bin < BINS; bin++) { xs[bin] = CENTRE + side * (1 + lengthOf(A.shape[bin])); ys[bin] = binY(bin); }
-        p.polyline(xs, ys, 0, BINS, 1, c.text, .5);
+        p.polyline(xs, ys, 0, BINS, 1, c.trace, .5);
       }
     }
 

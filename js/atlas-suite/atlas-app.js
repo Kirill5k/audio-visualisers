@@ -1,13 +1,16 @@
 import { createSpectralPlayer } from '../terrain/spectral-player.js';
 import { parseSetlist } from '../atlas/signal-atlas-setlist.js';
 import { PULSE_DEFAULT_BANDS, PULSE_FFT_SIZE, PULSE_SMOOTHING, validatePulseAnalysisOptions } from '../pulse/pulse-analysis-core.js';
-import { PULSE_COLOR_PRESETS, PULSE_TRACE_DEFAULTS, PULSE_CHARTS, matchingPulsePreset } from '../pulse/pulse-settings.js';
+import { PULSE_COLOR_PRESETS, PULSE_TRACE_DEFAULTS, PULSE_CHARTS } from '../pulse/pulse-settings.js';
 import { ANALYSES, VARIATIONS, VARIATION_IDS, DEFAULT_VARIATION } from './atlas-variations.js';
 import { createAnalysisPool, createAtlasAnalysis } from './atlas-analysis.js';
 import { createAtlasScene } from './atlas-scene.js';
 
 const $ = id => document.getElementById(id);
-const COLORS = PULSE_COLOR_PRESETS.atlas.colors;
+const COLOR_PRESETS = Object.fromEntries(Object.entries(PULSE_COLOR_PRESETS).map(([id, preset]) => [id, {
+  ...preset, colors: { ...preset.colors, colorTrace: preset.colors.colorText },
+}]));
+const COLORS = COLOR_PRESETS.atlas.colors;
 const SCOPE_DEFAULTS = Object.freeze({ scopeWindow: 46, scopeTraces: 10, scopeAutoGain: true, scopeGain: 1, scopeThickness: 1.7, scopeGlow: .16 });
 const variationFromHash = () => {
   const id = decodeURIComponent(location.hash.slice(1)).toLowerCase();
@@ -26,7 +29,7 @@ const settings = {
   // Phosphor
   ...SCOPE_DEFAULTS, sparkSeconds: 10, alerts: true, sectionOrder: 'telemetry-scope',
   // Density
-  heatColors: 'fire',
+  heatColors: 'fire', spectrumRise: 40, spectrumFall: 200, spectrumWidth: 2,
 };
 
 const pool = createAnalysisPool(ANALYSES, settings);
@@ -72,6 +75,7 @@ window.atlas = await createSpectralPlayer({
   previewAspect: 16 / 9,
   controls: [...Object.keys(PULSE_TRACE_DEFAULTS), 'historySeconds', 'energyGain',
     ...Object.keys(SCOPE_DEFAULTS), 'sparkSeconds', 'alerts',
+    'spectrumRise', 'spectrumFall', 'spectrumWidth',
     'gridOpacity', 'labels', 'headers', 'sectionNumbers', 'markerSize'],
   quality: () => ({ ...VARIATIONS[settings.variation].quality?.(settings), reservedTextFraction: .25 }),
   extend(player) {
@@ -254,7 +258,8 @@ window.atlas = await createSpectralPlayer({
     // ── Shared appearance and setlist ───────────────────────────────────────
     function applyColors(colors) {
       for (const [key, value] of Object.entries(colors)) { settings[key] = value; $(key).value = value; }
-      $('colorPreset').value = matchingPulsePreset(settings);
+      $('colorPreset').value = Object.entries(COLOR_PRESETS).find(([, preset]) =>
+        Object.entries(preset.colors).every(([key, value]) => String(settings[key]).toLowerCase() === value.toLowerCase()))?.[0] || 'custom';
       document.body.style.setProperty('--accent', settings.colorLow);
       player.invalidate();
     }
@@ -280,7 +285,7 @@ window.atlas = await createSpectralPlayer({
 
     bind('setlistInput', 'input', () => { if (!player.locked) updateSetlist(); });
     bind('colorPreset', 'change', event => {
-      if (!player.locked && PULSE_COLOR_PRESETS[event.target.value]) applyColors(PULSE_COLOR_PRESETS[event.target.value].colors);
+      if (!player.locked && COLOR_PRESETS[event.target.value]) applyColors(COLOR_PRESETS[event.target.value].colors);
     });
     for (const key of Object.keys(COLORS)) bind(key, 'input', event => {
       if (!player.locked) applyColors({ [key]: event.target.value });

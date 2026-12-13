@@ -88,8 +88,11 @@
     </section>
     <section class="section" data-for="density">
       <div class="section-title">Persistence spectrum</div>
+      <div class="control"><label class="control-head" for="spectrumRise"><span>Rise duration</span><span id="spectrumRiseValue" class="value">40 ms</span></label><input id="spectrumRise" type="range" min="0" max="500" step="5" value="40" data-suffix=" ms"></div>
+      <div class="control"><label class="control-head" for="spectrumFall"><span>Fall duration</span><span id="spectrumFallValue" class="value">200 ms</span></label><input id="spectrumFall" type="range" min="0" max="1000" step="10" value="200" data-suffix=" ms"></div>
+      <div class="control"><label class="control-head" for="spectrumWidth"><span>Waveform width</span><span id="spectrumWidthValue" class="value">2 px</span></label><input id="spectrumWidth" type="range" min="0.5" max="6" step="0.1" value="2" data-suffix=" px"></div>
       <label class="color-row" for="heatColors"><span>Heat colours</span><select id="heatColors"><option value="fire" selected>Fire</option><option value="palette">From colour settings</option></select></label>
-      <p class="hint">Fire runs from black through violet and orange to white. The other option builds the ramp from the High, Mid and Labels colours below.</p>
+      <p class="hint">Fire runs from black through violet and orange to white. The other option builds the ramp from the High, Mid and Bright traces colours below.</p>
     </section>
     <section class="section">
       <div class="section-title">Appearance</div>
@@ -101,7 +104,8 @@
       <label class="color-row" for="colorLow"><span>Low band · accent</span><input id="colorLow" type="color" value="#68c8bd"></label>
       <label class="color-row" for="colorMid"><span>Mid band · second accent</span><input id="colorMid" type="color" value="#e3ad73"></label>
       <label class="color-row" for="colorHigh"><span>High band</span><input id="colorHigh" type="color" value="#aaa3d7"></label>
-      <label class="color-row" for="colorText"><span>Labels · bright traces</span><input id="colorText" type="color" value="#eee9df"></label>
+      <label class="color-row" for="colorText"><span>Labels</span><input id="colorText" type="color" value="#eee9df"></label>
+      <label class="color-row" for="colorTrace"><span>Bright traces</span><input id="colorTrace" type="color" value="#eee9df"></label>
       <label class="color-row" for="colorGuides"><span>Guides</span><input id="colorGuides" type="color" value="#8f999a"></label>
       <button id="resetColorsBtn" class="action glass" type="button">Reset colours</button>
       <p class="hint">Colours, labels and the setlist carry across every variation.</p>

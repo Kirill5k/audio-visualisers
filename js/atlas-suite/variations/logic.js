@@ -263,7 +263,7 @@ export default {
         if (isHigh) p.disk(right, high, 3, color, 1);
       }
       if (s.cursors) {
-        for (const x of [s.cursors.a, s.cursors.b]) p.dash(x, PLOT.y - 3, x, PLOT.y + PLOT.h, .75, c.text, .55, 3, 4);
+        for (const x of [s.cursors.a, s.cursors.b]) p.dash(x, PLOT.y - 3, x, PLOT.y + PLOT.h, .75, c.trace, .55, 3, 4);
       }
 
       if (s.shot < 0) return;
@@ -288,7 +288,7 @@ export default {
         const a = Math.floor(column / w * raw.length), b = Math.max(a + 1, Math.floor((column + 1) / w * raw.length));
         let low = 1, high = -1;
         for (let i = a; i < b && i < raw.length; i++) { if (raw[i] < low) low = raw[i]; if (raw[i] > high) high = raw[i]; }
-        p.rect(x + column, mid - high * gain, 1, Math.max(.8, (high - low) * gain), c.text, .42);
+        p.rect(x + column, mid - high * gain, 1, Math.max(.8, (high - low) * gain), c.trace, .42);
       }
       const count = bodyPath(shot, until);
       p.glow(true); p.polyline(xs, ys, 0, count, 2.2 * 4.5, c.low, .16); p.glow(false);

@@ -103,7 +103,7 @@ export default {
       d.text(ctx, 'Hz', SKY.x - 12, SKY.y - 8, { size: 9, align: 'right' });
       // The live spectrum stands on the NOW edge, where stars are born from its peaks.
       const edge = SKY.x + SKY.w;
-      d.rule(ctx, edge, SKY.y, edge, SKY.y + SKY.h, { color: p.text, alpha: .32 });
+      d.rule(ctx, edge, SKY.y, edge, SKY.y + SKY.h, { color: p.trace, alpha: .32 });
       d.text(ctx, 'LIVE', edge + 50, SKY.y - 8, { size: 9, align: 'right' });
 
       d.header(ctx, 2, 'PITCH SPIRAL', 1305, RIGHT, 'C1–C8  ·  ONE TURN PER OCTAVE');
@@ -165,7 +165,7 @@ export default {
         if (b >= last) continue;
         const grow = clamp((time - stars.frame[b] / SUITE_FPS) / .22);
         const ax = xOf(stars.frame[a]), ay = rowY(stars.row[a]), bx = xOf(stars.frame[b]), by = rowY(stars.row[b]);
-        p.line(ax, ay, ax + (bx - ax) * grow, ay + (by - ay) * grow, .8, grow < 1 ? c.text : c.guides, (.5 + .4 * (1 - grow)) * fade(a));
+        p.line(ax, ay, ax + (bx - ax) * grow, ay + (by - ay) * grow, .8, grow < 1 ? c.trace : c.guides, (.5 + .4 * (1 - grow)) * fade(a));
       }
       for (let i = first; i < last; i++) {
         const hz = rowHz(stars.row[i]), x = xOf(stars.frame[i]), y = rowY(stars.row[i]);
@@ -182,7 +182,7 @@ export default {
 
       const edge = SKY.x + SKY.w, live = rowsAt(A, liveTime(time));
       for (let i = 0; i < ROWS; i++) liveX[i] = edge + 2 + clamp((tilted(live[FIRST_ROW + i], rowHz(FIRST_ROW + i)) + 68) / 52) * 46;
-      p.polyline(liveX, liveY, 0, ROWS, 1.1, c.text, .85);
+      p.polyline(liveX, liveY, 0, ROWS, 1.1, c.trace, .85);
 
       spiralLevels(A, powerAt(A, liveTime(time), SIZE), amount);
       for (let k = 0; k < TOTAL; k++) {

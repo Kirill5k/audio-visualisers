@@ -8,7 +8,7 @@ export const W = 1920, H = 1080, LEFT = .06 * W, RIGHT = .94 * W;
 export const HEADER_Y = .106 * H, AXIS_Y = 506;
 const FONT = '"Inter", sans-serif';
 const DEFAULTS = { colorLow: '#68c8bd', colorMid: '#e3ad73', colorHigh: '#aaa3d7', colorText: '#eee9df', colorGuides: '#8f999a' };
-const colorSetting = (settings, key) => /^#[\da-f]{6}$/i.test(settings[key]) ? settings[key] : DEFAULTS[key];
+const colorSetting = (settings, key, fallback = DEFAULTS[key]) => /^#[\da-f]{6}$/i.test(settings[key]) ? settings[key] : fallback;
 
 /** Colours for both renderers: CSS strings for canvas text and guides, and
  * `[r, g, b]` triples under `.rgb` for painted geometry. */
@@ -16,12 +16,13 @@ export function resolvePalette(settings) {
   const css = {
     low: colorSetting(settings, 'colorLow'), mid: colorSetting(settings, 'colorMid'), high: colorSetting(settings, 'colorHigh'),
     text: colorSetting(settings, 'colorText'), guides: colorSetting(settings, 'colorGuides'),
+    trace: colorSetting(settings, 'colorTrace', colorSetting(settings, 'colorText')),
   };
-  css.overview = css.text; css.played = css.low;
+  css.overview = css.trace; css.played = css.low;
   css.bands = [css.low, css.mid, css.high];
-  css.rgb = Object.fromEntries(['low', 'mid', 'high', 'text', 'guides', 'overview', 'played'].map(name => [name, rgb(css[name])]));
+  css.rgb = Object.fromEntries(['low', 'mid', 'high', 'text', 'trace', 'guides', 'overview', 'played'].map(name => [name, rgb(css[name])]));
   css.rgb.bands = [css.rgb.low, css.rgb.mid, css.rgb.high];
-  css.key = [css.low, css.mid, css.high, css.text, css.guides].join('|');
+  css.key = [css.low, css.mid, css.high, css.text, css.trace, css.guides].join('|');
   return css;
 }
 

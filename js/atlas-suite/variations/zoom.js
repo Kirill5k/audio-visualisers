@@ -119,15 +119,15 @@ export default {
     /** Bracket over [x0, x1] of a strip and the cone opening to the strip above. */
     function magnifier(p, c, x0, x1, top, aboveBottom, height) {
       const y = top - 6, left = X, right = X + WIDTH, from = aboveBottom + 5;
-      p.rect(x0, top, x1 - x0, height, c.text, .075);
-      p.fade(left, from, right, from, x1, y, x0, y, c.text, .015 + .085 * 5 / (y - aboveBottom), .10);
+      p.rect(x0, top, x1 - x0, height, c.trace, .075);
+      p.fade(left, from, right, from, x1, y, x0, y, c.trace, .015 + .085 * 5 / (y - aboveBottom), .10);
       p.line(left, from, x0, y, .75, c.guides, .5);
       p.line(right, from, x1, y, .75, c.guides, .5);
-      p.line(x0 - .7, y, x1 + .7, y, 1.4, c.text, 1);
-      p.line(x0, y, x0, y + 5, 1.4, c.text, 1);
-      p.line(x1, y, x1, y + 5, 1.4, c.text, 1);
+      p.line(x0 - .7, y, x1 + .7, y, 1.4, c.trace, 1);
+      p.line(x0, y, x0, y + 5, 1.4, c.trace, 1);
+      p.line(x1, y, x1, y + 5, 1.4, c.trace, 1);
     }
-    const playhead = (p, c, x, top) => p.line(x, top - 2, x, top + HEIGHT + 2, 1.2, c.text, .95);
+    const playhead = (p, c, x, top) => p.line(x, top - 2, x, top + HEIGHT + 2, 1.2, c.trace, .95);
 
     function paint(p, s, { palette }) {
       if (s.idle) return;
@@ -142,9 +142,9 @@ export default {
         ys[i] = mid - (sample >= 0 && sample < length ? (left[sample] + right[sample]) * .5 : 0) * gain;
       }
       p.clip(X, CYCLE.top, WIDTH, HEIGHT);
-      p.area(xs, ys, 0, count, mid, c.text, .1);
-      p.glow(true); p.polyline(xs, ys, 0, count, 1.6 * 4.5, c.text, .08); p.glow(false);
-      p.polyline(xs, ys, 0, count, 1.6, c.text, 1);
+      p.area(xs, ys, 0, count, mid, c.trace, .1);
+      p.glow(true); p.polyline(xs, ys, 0, count, 1.6 * 4.5, c.trace, .08); p.glow(false);
+      p.polyline(xs, ys, 0, count, 1.6, c.trace, 1);
       p.unclip();
       if (s.dimension) {
         // Dimension line across the last complete bass cycle.

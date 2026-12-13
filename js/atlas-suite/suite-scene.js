@@ -224,7 +224,7 @@ export function createSuiteScene(stage, settings, variation) {
       canvasWidth: renderer.domElement.width, canvasHeight: renderer.domElement.height, pixelRatio: ratio,
       rectangles: RECTS, reservedTextFraction: .25, background: '#000000', lastTime,
       suite: variation.id, name: variation.name, hasAudio: !frameState.idle,
-      colors: { text: state.palette.text, guides: state.palette.guides, bands: [...state.palette.bands], overview: state.palette.overview, played: state.palette.played },
+      colors: { text: state.palette.text, trace: state.palette.trace, guides: state.palette.guides, bands: [...state.palette.bands], overview: state.palette.overview, played: state.palette.played },
       drawCalls: renderer.info.render.calls, painter: painter.getInfo(),
       labelFont: 'Inter', fontLoaded: document.fonts.check('500 11px "Inter"'), labelState,
       labelLayers: layers.map(layer => ({ name: layer.name, order: layer.order, width: layer.canvas.width, height: layer.canvas.height, uploads: layer.uploads })),
