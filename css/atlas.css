@@ -23,3 +23,4 @@ body.atlas-suite {
 .atlas-suite .band-actions { display: flex; gap: 8px; }
 .atlas-suite .band-actions button { flex: 1; padding: 8px 9px; font-size: 10px; }
 .atlas-suite #bandStatus[data-invalid="true"] { color: var(--danger); }
+.atlas-suite #zoomBpm[aria-invalid="true"], .atlas-suite #zoomBeatOffset[aria-invalid="true"] { border-color: var(--danger); }

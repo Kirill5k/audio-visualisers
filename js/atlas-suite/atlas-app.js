@@ -5,6 +5,7 @@ import { PULSE_COLOR_PRESETS, PULSE_TRACE_DEFAULTS, PULSE_CHARTS } from '../puls
 import { ANALYSES, VARIATIONS, VARIATION_IDS, DEFAULT_VARIATION } from './atlas-variations.js';
 import { createAnalysisPool, createAtlasAnalysis } from './atlas-analysis.js';
 import { createAtlasScene } from './atlas-scene.js';
+import { ZOOM_TIMING_DEFAULTS, zoomTiming } from './zoom-model.js';
 
 const $ = id => document.getElementById(id);
 const COLOR_PRESETS = Object.fromEntries(Object.entries(PULSE_COLOR_PRESETS).map(([id, preset]) => [id, {
@@ -31,7 +32,7 @@ const settings = {
   // Density
   heatColors: 'fire', spectrumRise: 40, spectrumFall: 200, spectrumWidth: 2,
   // Zoom
-  zoomOverviewHeader: true,
+  zoomOverviewHeader: true, ...ZOOM_TIMING_DEFAULTS,
 };
 
 const pool = createAnalysisPool(ANALYSES, settings);
@@ -78,7 +79,7 @@ window.atlas = await createSpectralPlayer({
   controls: [...Object.keys(PULSE_TRACE_DEFAULTS), 'historySeconds', 'energyGain',
     ...Object.keys(SCOPE_DEFAULTS), 'sparkSeconds', 'alerts',
     'spectrumRise', 'spectrumFall', 'spectrumWidth',
-    'gridOpacity', 'labels', 'headers', 'zoomOverviewHeader', 'sectionNumbers', 'markerSize'],
+    'gridOpacity', 'labels', 'headers', 'zoomOverviewHeader', 'zoomBpmSync', 'sectionNumbers', 'markerSize'],
   quality: () => ({ ...VARIATIONS[settings.variation].quality?.(settings), reservedTextFraction: .25 }),
   extend(player) {
     const { audio, bind } = player;
@@ -257,6 +258,27 @@ window.atlas = await createSpectralPlayer({
       player.invalidate();
     });
 
+    // ── Zoom ────────────────────────────────────────────────────────────────
+    function syncZoomControls() {
+      for (const key of ['zoomBpm', 'zoomBeatOffset']) $(key).disabled = player.locked || !settings.zoomBpmSync;
+      const invalid = ['zoomBpm', 'zoomBeatOffset'].find(key => $(key).getAttribute('aria-invalid') === 'true');
+      const timing = zoomTiming(settings);
+      $('zoomTimingStatus').textContent = !timing.synced ? 'Enable sync to align all three windows to the track’s BPM.'
+        : invalid === 'zoomBpm' ? 'Enter a BPM between 20 and 400. The previous value is still applied.'
+        : invalid ? 'Enter a first-beat time of zero or more seconds. The previous value is still applied.'
+        : `${timing.bpm} BPM · one beat ${(timing.beatSpan * 1000).toFixed(2)} ms · phrase ${+timing.phraseSpan.toFixed(3)} s.`;
+    }
+
+    bind('zoomBpmSync', 'change', syncZoomControls);
+    for (const key of ['zoomBpm', 'zoomBeatOffset']) bind(key, 'input', event => {
+      if (player.locked) return;
+      const input = event.target;
+      const valid = input.validity.valid && Number.isFinite(input.valueAsNumber);
+      input.setAttribute('aria-invalid', String(!valid));
+      if (valid) { settings[key] = input.valueAsNumber; player.invalidate(); }
+      syncZoomControls();
+    });
+
     // ── Shared appearance and setlist ───────────────────────────────────────
     function applyColors(colors) {
       for (const [key, value] of Object.entries(colors)) { settings[key] = value; $(key).value = value; }
@@ -298,8 +320,8 @@ window.atlas = await createSpectralPlayer({
     });
 
     return {
-      initialize() { updateVariationControls(); syncScopeControls(); },
-      onButtonsUpdated: syncScopeControls,
+      initialize() { updateVariationControls(); syncScopeControls(); syncZoomControls(); },
+      onButtonsUpdated() { syncScopeControls(); syncZoomControls(); },
       onTrackLoaded({ replacingTrack }) { syncAnalysisControls(); updateSetlist({ clear: replacingTrack }); },
       onAnalysisChanged: syncAnalysisControls,
       // The track is gone: so are the analyses made from it.
