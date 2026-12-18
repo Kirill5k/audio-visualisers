@@ -115,7 +115,6 @@ export default {
       p.glow(true); p.polyline(xs, ys, 0, count, 1.6 * 4.5, c.trace, .08); p.glow(false);
       p.polyline(xs, ys, 0, count, 1.6, c.trace, 1);
       p.unclip();
-      if (s.synced) playhead(p, c, X + clamp((time - start) / s.cycleSpan) * WIDTH, CYCLE.top);
       if (s.dimension) {
         // Dimension line across the last complete bass cycle.
         const a = s.dimension.x, y = CYCLE.top + HEIGHT - 9;
