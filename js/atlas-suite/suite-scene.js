@@ -132,7 +132,8 @@ export function createSuiteScene(stage, settings, variation) {
     let active = -1;
     for (let i = 0; i < markers.length; i++) if (markers[i].time <= time) active = i;
     const markerSize = Math.max(4, Math.min(24, Number.isFinite(settings.markerSize) ? settings.markerSize : 10));
-    const settingsKey = `${settings.labels}|${settings.headers}|${settings.sectionNumbers}|${settings.gridOpacity}|${palette.key}|${hasAudio}`;
+    const overviewHeaderVisible = settings.headers !== false && (variation.id !== 'zoom' || settings.zoomOverviewHeader !== false);
+    const settingsKey = `${settings.labels}|${settings.headers}|${overviewHeaderVisible}|${settings.sectionNumbers}|${settings.gridOpacity}|${palette.key}|${hasAudio}`;
     labelState = { time, duration, hasAudio, elapsedText, remainingText, markerCount: markers.length, activeMarker: active, markerSize };
     for (const layer of layers) {
       const key = `${settingsKey}|${layer.source ? layer.source.key(frameState)
@@ -150,7 +151,7 @@ export function createSuiteScene(stage, settings, variation) {
       if (layer.source) layer.source.draw(ctx, frameState);
       else if (layer.name === 'chrome') drawChrome(ctx, hasAudio);
       else if (layer.name === 'overviewHeader') {
-        if (settings.headers !== false) {
+        if (overviewHeaderVisible) {
           draw.text(ctx, `${settings.sectionNumbers === false ? '' : `0${variation.overviewNumber}   `}TRACK OVERVIEW`, LEFT, .538 * H, { color: palette.text, size: 18 });
         }
         draw.text(ctx, progressText, RIGHT, .538 * H, { color: palette.text, size: 18, align: 'right' });

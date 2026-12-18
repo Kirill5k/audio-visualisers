@@ -30,6 +30,8 @@ const settings = {
   ...SCOPE_DEFAULTS, sparkSeconds: 10, alerts: true, sectionOrder: 'telemetry-scope',
   // Density
   heatColors: 'fire', spectrumRise: 40, spectrumFall: 200, spectrumWidth: 2,
+  // Zoom
+  zoomOverviewHeader: true,
 };
 
 const pool = createAnalysisPool(ANALYSES, settings);
@@ -76,7 +78,7 @@ window.atlas = await createSpectralPlayer({
   controls: [...Object.keys(PULSE_TRACE_DEFAULTS), 'historySeconds', 'energyGain',
     ...Object.keys(SCOPE_DEFAULTS), 'sparkSeconds', 'alerts',
     'spectrumRise', 'spectrumFall', 'spectrumWidth',
-    'gridOpacity', 'labels', 'headers', 'sectionNumbers', 'markerSize'],
+    'gridOpacity', 'labels', 'headers', 'zoomOverviewHeader', 'sectionNumbers', 'markerSize'],
   quality: () => ({ ...VARIATIONS[settings.variation].quality?.(settings), reservedTextFraction: .25 }),
   extend(player) {
     const { audio, bind } = player;

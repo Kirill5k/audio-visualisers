@@ -182,7 +182,7 @@ export default {
       magnifier(p, c, x0, Math.max(x0 + 2, overviewX(s.phraseStart + PHRASE.span)), o.y - 1, PHRASE.top + HEIGHT, o.h * (1 - BASELINE) + 1);
       // The cone steps around the overview's own header text.
       if (settings.labels !== false) {
-        if (settings.headers !== false) p.rect(LEFT - 8, 560, settings.sectionNumbers === false ? 205 : 250, 30, BLACK, 1);
+        if (settings.headers !== false && settings.zoomOverviewHeader !== false) p.rect(LEFT - 8, 560, settings.sectionNumbers === false ? 205 : 250, 30, BLACK, 1);
         p.rect(RIGHT - 82, 560, 90, 30, BLACK, 1);
       }
     }
