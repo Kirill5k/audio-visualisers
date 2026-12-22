@@ -105,18 +105,22 @@ async function runUI() {
   const pulseLineY = pulseSeamY + .01;
   const markerX = Math.round(state.scene.markers[1].x / 1920 * frame.width);
   const sample = document.createElement('canvas');
-  sample.width = 5; sample.height = 1;
+  sample.width = 25; sample.height = 1;
   const sampleContext = sample.getContext('2d', { willReadFrequently: true });
-  const lineIsGreen = y => {
-    sampleContext.drawImage(frame, markerX - 2, Math.round(y * frame.height), 5, 1, 0, 0, 5, 1);
-    const channels = sampleContext.getImageData(0, 0, 5, 1).data;
-    return channels.some((value, index) => index % 4 === 1 && value - Math.max(channels[index - 1], channels[index + 1]) > 70);
+  const greenWidth = y => {
+    sampleContext.drawImage(frame, markerX - 12, Math.round(y * frame.height), 25, 1, 0, 0, 25, 1);
+    const channels = sampleContext.getImageData(0, 0, 25, 1).data;
+    return channels.reduce((count, value, index) => count + Number(index % 4 === 1 && value - Math.max(channels[index - 1], channels[index + 1]) > 70), 0);
   };
+  const lineIsGreen = y => greenWidth(y) > 0;
   const recoloured = app.getState();
   check('the selected colour paints the lines on both waveforms', lineIsGreen(signal.y + signal.h * .45) && lineIsGreen(pulseLineY)
     && uploadsFor(recoloured.scene, 'barMarkers') === uploadsFor(lineState.scene, 'barMarkers'));
-  check('Pulse lines start at the horizontal seam and stay within the reflection', !lineIsGreen(pulseSeamY - .004)
+  control('markerSize', 24); await app.renderAt(4);
+  check('Pulse triangles keep the line height from the horizontal seam to the reflection bottom', !lineIsGreen(pulseSeamY - .004)
     && lineIsGreen(pulseSeamY + .004) && lineIsGreen(pulse.y + pulse.h - .011) && !lineIsGreen(pulse.y + pulse.h));
+  check('Pulse markers point up toward the waveform middle in line mode', greenWidth(pulse.y + pulse.h - .011) >= greenWidth(pulseSeamY + .004) + 2
+    && lineIsGreen(pulseSeamY + .004));
   control('markerSize', 1); await app.renderAt(4);
   check('the marker size slider and scene accept 1 px', doc.getElementById('markerSizeValue').textContent === '1 px'
     && app.getState().scene.markerSize === 1);

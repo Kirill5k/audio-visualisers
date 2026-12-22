@@ -173,6 +173,11 @@ export function createSetlistAtlasScene(stage, settings = {}) {
           ctx.arc(marker.x, BAR_Y, size / 2, 0, Math.PI * 2);
           // A thin black edge keeps dots legible against the bar.
           ctx.strokeStyle = '#000000'; ctx.lineWidth = 3; ctx.stroke();
+        } else if (line && layer === pulseMarkers) {
+          ctx.moveTo(marker.x, bounds.lineTop);
+          ctx.lineTo(marker.x - lineWidth / 2, bounds.lineTop + bounds.lineHeight);
+          ctx.lineTo(marker.x + lineWidth / 2, bounds.lineTop + bounds.lineHeight);
+          ctx.closePath();
         } else if (line) {
           ctx.rect(marker.x - lineWidth / 2, bounds.lineTop, lineWidth, bounds.lineHeight);
         } else {
