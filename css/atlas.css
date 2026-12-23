@@ -11,7 +11,8 @@ body.atlas-suite {
 .atlas-suite .color-row { margin: 12px 0; }
 .atlas-suite .color-row input[type="color"] { width: 43px; height: 28px; padding: 2px; border: 1px solid var(--edge); border-radius: 5px; background: var(--panel); cursor: pointer; }
 .atlas-suite #resetColorsBtn, .atlas-suite #resetScopeBtn { width: 100%; margin-top: 5px; }
-.atlas-suite #resetTraceBtn { width: 100%; }
+.atlas-suite #resetTraceBtn, .atlas-suite #resetSeismicBtn { width: 100%; }
+.atlas-suite #resetSeismicBtn { margin-top: 10px; }
 .atlas-suite #scopeGainRow.inactive { opacity: .45; }
 .atlas-suite .setlist-section .section-title { display: block; margin-bottom: 9px; }
 .atlas-suite #setlistInput { width: 100%; min-height: 100px; resize: vertical; padding: 9px; border: 1px solid var(--edge); border-radius: 5px; background: var(--atlas-black); color: var(--ink); font: 11px/1.6 "Inter", sans-serif; }
@@ -23,4 +24,4 @@ body.atlas-suite {
 .atlas-suite .band-actions { display: flex; gap: 8px; }
 .atlas-suite .band-actions button { flex: 1; padding: 8px 9px; font-size: 10px; }
 .atlas-suite #bandStatus[data-invalid="true"] { color: var(--danger); }
-.atlas-suite #zoomBpm[aria-invalid="true"], .atlas-suite #zoomBeatOffset[aria-invalid="true"] { border-color: var(--danger); }
+.atlas-suite #mixBpm[aria-invalid="true"], .atlas-suite #zoomBpm[aria-invalid="true"], .atlas-suite #zoomBeatOffset[aria-invalid="true"] { border-color: var(--danger); }

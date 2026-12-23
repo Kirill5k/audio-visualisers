@@ -7,6 +7,8 @@ import * as THREE from 'three';
 const STRIDE = 7;                 // x, y, premultiplied r g b, a, clip index
 const MAX_CLIPS = 8;
 const TAU = Math.PI * 2;
+// How a bloom fades: share of its radius, share of its brightness.
+const BLOOM = [[.18, .82], [.36, .5], [.56, .24], [.78, .07], [1, 0]];
 // Unit circle, for discs and round caps.
 const CIRCLE = 96, COS = new Float32Array(CIRCLE + 1), SIN = new Float32Array(CIRCLE + 1);
 for (let i = 0; i <= CIRCLE; i++) { COS[i] = Math.cos(i / CIRCLE * TAU); SIN[i] = Math.sin(i / CIRCLE * TAU); }
@@ -172,6 +174,25 @@ export function createPainter(capacity = 1 << 17) {
       if (!(radius > 0)) return;
       ink(color, alpha);
       fan(x, y, radius, 0, CIRCLE, segmentsFor(radius));
+    },
+    /** Round light that fades out towards `radius` instead of ending at an edge. */
+    bloom(x, y, radius, color, alpha = 1) {
+      const segments = segmentsFor(radius), stops = BLOOM.length;
+      if (!(radius > 0) || !room(1 + segments * stops, segments * (stops * 2 - 1))) return;
+      ink(color, alpha);
+      const centre = vertex(x, y), start = v;
+      for (const [reach, share] of BLOOM) {
+        ink(color, alpha * share);
+        for (let i = 0; i < segments; i++) { const angle = i / segments * TAU; vertex(x + Math.cos(angle) * radius * reach, y + Math.sin(angle) * radius * reach); }
+      }
+      for (let i = 0; i < segments; i++) {
+        const next = (i + 1) % segments;
+        triangle(centre, start + i, start + next);
+        for (let k = 0; k < stops - 1; k++) {
+          const a = start + k * segments, b = a + segments;
+          triangle(a + i, b + i, b + next); triangle(a + i, b + next, a + next);
+        }
+      }
     },
     ring(x, y, radius, width, color, alpha = 1) {
       if (!(radius > 0)) return;

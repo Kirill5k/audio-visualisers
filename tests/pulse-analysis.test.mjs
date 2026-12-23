@@ -177,7 +177,8 @@ test('silence and track start stay zero; FFT features never see future samples',
 test('channel power preserves inverted stereo, right-only and multichannel recordings', () => {
   const pcm = tone(1000), silent = new Float32Array(rate);
   const mono = timeline([pcm]);
-  assert.deepEqual(timeline([pcm, pcm.map(value => -value)]).data, mono.data);
+  // Channels share a transform, so the last digits of silent bins may differ.
+  timeline([pcm, pcm.map(value => -value)]).data.forEach((value, i) => assert.ok(Math.abs(value - mono.data[i]) < 1e-12));
   const rightOnly = readPulseFrame(timeline([silent, pcm]), 60);
   const thirdOnly = readPulseFrame(timeline([silent, silent, pcm]), 60);
   const reference = readPulseFrame(mono, 60);

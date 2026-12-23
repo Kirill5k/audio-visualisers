@@ -13,6 +13,8 @@ import orbit from './variations/orbit.js';
 import density from './variations/density.js';
 import zoom from './variations/zoom.js';
 import exchange from './variations/exchange.js';
+import seismic from './variations/seismic.js';
+import rings from './variations/rings.js';
 
 const pulseOptions = settings => ({ bands: settings.bands, fftSize: settings.fftSize, smoothing: settings.smoothing });
 
@@ -28,13 +30,14 @@ export const ANALYSES = Object.freeze({
 
 /** A variation drawn by the shared suite scene from the shared suite analysis. */
 const suite = (module, name, eyebrow, summary) => ({
-  name, title: module.name, eyebrow, summary, analysis: 'suite',
+  name, title: module.name, eyebrow, summary, analysis: 'suite', fullFrame: module.fullFrame === true,
   createScene: (stage, settings) => createSuiteScene(stage, settings, module),
   quality: () => ({ fftSize: SUITE_FFT_SIZE, frequencyBins: SUITE_FFT_SIZE / 2, rtaFftSize: 0, featureFps: SUITE_FPS }),
 });
 
 /** Every dashboard Atlas can show, in switcher order. Each keeps the Track
- * Overview and replaces the charts above it. */
+ * Overview and replaces the charts above it, except the `fullFrame` ones, which
+ * draw the whole mix over the whole frame. */
 export const VARIATIONS = Object.freeze({
   pulse: {
     name: 'Pulse', title: 'Pulse Atlas', eyebrow: 'Rhythm / Energy / Motion',
@@ -62,6 +65,10 @@ export const VARIATIONS = Object.freeze({
     'One waveform at four scales: each strip magnifies the bracket in the strip below, down to the Track Overview.'),
   exchange: suite(exchange, 'Exchange', 'Level candles / Spectral depth',
     'Level read as a candlestick chart with onset volume, beside a depth chart of energy around the balance point.'),
+  seismic: suite(seismic, 'Seismic', 'Seismograph record / One page per track',
+    'Each track in the setlist gets a page, and the music writes it line by line. Fills the whole frame.'),
+  rings: suite(rings, 'Rings', 'Growth rings / Track list',
+    'The whole mix grows like a tree trunk, one ring every few bars, beside the tracks played so far. Fills the whole frame.'),
 });
 
 export const VARIATION_IDS = Object.freeze(Object.keys(VARIATIONS));

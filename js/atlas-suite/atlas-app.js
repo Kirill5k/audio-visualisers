@@ -6,6 +6,7 @@ import { ANALYSES, VARIATIONS, VARIATION_IDS, DEFAULT_VARIATION } from './atlas-
 import { createAnalysisPool, createAtlasAnalysis } from './atlas-analysis.js';
 import { createAtlasScene } from './atlas-scene.js';
 import { ZOOM_TIMING_DEFAULTS, zoomTiming } from './zoom-model.js';
+import { SEISMIC_DEFAULTS, RINGS_DEFAULTS, BPM_RANGE } from './mix-model.js';
 
 const $ = id => document.getElementById(id);
 const COLOR_PRESETS = Object.fromEntries(Object.entries(PULSE_COLOR_PRESETS).map(([id, preset]) => [id, {
@@ -33,6 +34,8 @@ const settings = {
   heatColors: 'fire', spectrumRise: 40, spectrumFall: 200, spectrumWidth: 2,
   // Zoom
   zoomOverviewHeader: true, ...ZOOM_TIMING_DEFAULTS,
+  // Seismic and Rings
+  ...SEISMIC_DEFAULTS, ...RINGS_DEFAULTS, mixBpm: null,
 };
 
 const pool = createAnalysisPool(ANALYSES, settings);
@@ -57,6 +60,7 @@ function updateVariationControls() {
   }
   $('variationEyebrow').textContent = variation.eyebrow;
   $('variationSummary').textContent = variation.summary;
+  $('compositionText').textContent = variation.fullFrame ? 'Fills the whole frame.' : 'Bottom 25% left clear for your titles.';
   $('stage').setAttribute('aria-label', `Atlas · ${variation.title}: ${variation.summary}`);
   document.title = `Atlas · ${variation.name} — Audio Visualiser`;
   if (variationFromHash() !== id) history.replaceState(null, '', `#${id}`);
@@ -79,8 +83,9 @@ window.atlas = await createSpectralPlayer({
   controls: [...Object.keys(PULSE_TRACE_DEFAULTS), 'historySeconds', 'energyGain',
     ...Object.keys(SCOPE_DEFAULTS), 'sparkSeconds', 'alerts',
     'spectrumRise', 'spectrumFall', 'spectrumWidth',
+    ...Object.keys(SEISMIC_DEFAULTS), ...Object.keys(RINGS_DEFAULTS),
     'gridOpacity', 'labels', 'headers', 'zoomOverviewHeader', 'zoomBpmSync', 'sectionNumbers', 'markerSize'],
-  quality: () => ({ ...VARIATIONS[settings.variation].quality?.(settings), reservedTextFraction: .25 }),
+  quality: () => ({ ...VARIATIONS[settings.variation].quality?.(settings), reservedTextFraction: VARIATIONS[settings.variation].fullFrame ? 0 : .25 }),
   extend(player) {
     const { audio, bind } = player;
     let setlistResult = parseSetlist('');
@@ -94,7 +99,7 @@ window.atlas = await createSpectralPlayer({
       button.className = 'action glass';
       button.dataset.variation = id;
       button.textContent = VARIATIONS[id].name;
-      button.title = `${VARIATIONS[id].title} · ${index + 1}`;
+      button.title = `${VARIATIONS[id].title} · ${(index + 1) % 10}`;
       return button;
     }));
 
@@ -128,7 +133,8 @@ window.atlas = await createSpectralPlayer({
     document.addEventListener('keydown', event => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.target instanceof HTMLElement && (event.target.isContentEditable || /INPUT|SELECT|TEXTAREA/.test(event.target.tagName))) return;
-      const index = /^Digit[1-9]$/.test(event.code) ? Number(event.code.slice(5)) - 1 : -1;
+      // 1–9, then 0 for the tenth.
+      const index = /^Digit\d$/.test(event.code) ? (Number(event.code.slice(5)) + 9) % 10 : -1;
       if (index < 0 || index >= VARIATION_IDS.length) return;
       event.preventDefault();
       press(VARIATION_IDS[index]);
@@ -279,6 +285,36 @@ window.atlas = await createSpectralPlayer({
       syncZoomControls();
     });
 
+    // ── Seismic and Rings ───────────────────────────────────────────────────
+    /** Says which tempo the bars follow: the one entered, or the one detected
+     * for the track that is playing. */
+    function syncTempo() {
+      if (!VARIATIONS[settings.variation].fullFrame) return;
+      const { bpm, timed, track } = scene.getInfo().readouts;
+      const status = $('mixBpm').getAttribute('aria-invalid') === 'true'
+        ? `Enter a BPM between ${BPM_RANGE.min} and ${BPM_RANGE.max}, or clear the box to detect it. ${settings.mixBpm ? `${settings.mixBpm} BPM` : 'The detected BPM'} is still applied.`
+        : settings.mixBpm ? `${settings.mixBpm} BPM for the whole mix. Clear the box to detect it instead.`
+        : !bpm ? 'Detected from the audio, track by track.'
+        : timed ? `Detected ${bpm.toFixed(1)} BPM${track ? ` for track ${track}` : ''}.` : 'No steady beat found. Enter the BPM to count in bars.';
+      if (status !== $('mixBpmStatus').textContent) $('mixBpmStatus').textContent = status;
+    }
+
+    bind('mixBpm', 'input', event => {
+      if (player.locked) return;
+      const input = event.target, empty = !input.value && !input.validity.badInput;
+      const valid = empty || (input.validity.valid && Number.isFinite(input.valueAsNumber));
+      input.setAttribute('aria-invalid', String(!valid));
+      if (valid) { settings.mixBpm = empty ? null : input.valueAsNumber; player.invalidate(); }
+      syncTempo();
+    });
+    bind('resetSeismicBtn', 'click', () => {
+      if (player.locked) return;
+      for (const [key, value] of Object.entries(SEISMIC_DEFAULTS)) {
+        settings[key] = value; $(key).value = String(value); $(key + 'Value').textContent = value + ($(key).dataset.suffix || '');
+      }
+      player.invalidate();
+    });
+
     // ── Shared appearance and setlist ───────────────────────────────────────
     function applyColors(colors) {
       for (const [key, value] of Object.entries(colors)) { settings[key] = value; $(key).value = value; }
@@ -290,7 +326,13 @@ window.atlas = await createSpectralPlayer({
 
     function updateSetlist({ clear = false } = {}) {
       const input = $('setlistInput');
-      if (clear) input.value = '';
+      if (clear) {
+        // The setlist and the tempo belong to the audio file that is leaving.
+        input.value = '';
+        settings.mixBpm = null;
+        $('mixBpm').value = '';
+        $('mixBpm').setAttribute('aria-invalid', 'false');
+      }
       setlistResult = parseSetlist(input.value, { duration: audio.hasAudio ? audio.duration : Infinity });
       settings.setlist = setlistResult.entries;
       const count = settings.setlist.length;
@@ -320,8 +362,9 @@ window.atlas = await createSpectralPlayer({
     });
 
     return {
-      initialize() { updateVariationControls(); syncScopeControls(); syncZoomControls(); },
-      onButtonsUpdated() { syncScopeControls(); syncZoomControls(); },
+      initialize() { updateVariationControls(); syncScopeControls(); syncZoomControls(); syncTempo(); },
+      onButtonsUpdated() { syncScopeControls(); syncZoomControls(); syncTempo(); },
+      onRender: syncTempo,
       onTrackLoaded({ replacingTrack }) { syncAnalysisControls(); updateSetlist({ clear: replacingTrack }); },
       onAnalysisChanged: syncAnalysisControls,
       // The track is gone: so are the analyses made from it.

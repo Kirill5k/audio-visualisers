@@ -1,5 +1,6 @@
 import { createFFT, ANALYSIS_FPS } from '../starfield/starfield-analysis-core.js';
 import { signalFrameIndex, OVERVIEW_BINS } from '../atlas/signal-atlas-analysis-core.js';
+import { partRange } from '../parallel-analysis.js';
 
 export { ANALYSIS_FPS };
 export const PULSE_FFT_SIZE = 8192;
@@ -66,12 +67,56 @@ function validateChannels(channels, sampleRate) {
 export function createPulseFeatureBuilder(channels, sampleRate, options = {}) {
   validateChannels(channels, sampleRate);
   const config = validatePulseAnalysisOptions(options, sampleRate);
-  const { bands: ranges, fftSize, smoothing } = config;
-  const length = channels[0].length;
-  const duration = length / sampleRate;
+  const length = channels[0].length, duration = length / sampleRate;
   const frames = signalFrameIndex(duration, duration) + 1;
-  const data = new Float32Array(frames * PULSE_FEATURE_STRIDE);
-  for (let frame = 0; frame < frames; frame++) data[frame * PULSE_FEATURE_STRIDE + 13] = PULSE_SILENCE_DB;
+  const measure = createPulseMeter({ channels, start: 0, length, sampleRate }, config);
+  const follower = createPulseFollower(frames, sampleRate, duration, config), raw = new Float64Array(PULSE_RAW_STRIDE);
+  let cursor = 0;
+
+  function step(frameBudget = 120) {
+    const target = Math.min(frames, cursor + Math.max(1, Math.floor(frameBudget)));
+    for (; cursor < target; cursor++) { measure(cursor, raw, 0); follower.add(cursor, raw, 0); }
+    return cursor / frames;
+  }
+
+  return { step, get done() { return cursor >= frames; }, timeline: follower.timeline };
+}
+
+/** How long the smoothed spectrum of a part takes to forget where it started. */
+const pulseWarmUp = smoothing => 1 + (smoothing > 0 ? Math.ceil(-50 / Math.log(smoothing)) : 0);
+
+/** What a part of the track needs around it. */
+export function pulseMargins(sampleRate, { fftSize, smoothing }) {
+  const seconds = pulseWarmUp(smoothing) / ANALYSIS_FPS;
+  return { before: Math.ceil(seconds * sampleRate) + fftSize + 2, after: 0, shortest: Math.max(10, 2 * seconds) };
+}
+
+/** Measures one part of the track (see parallel-analysis.js) with its overview. */
+export function measurePulsePart(part, config) {
+  const { sampleRate, length } = part, duration = length / sampleRate;
+  const [first, last] = partRange(part, ANALYSIS_FPS, signalFrameIndex(duration, duration) + 1);
+  const measure = createPulseMeter(part, config), raw = new Float64Array((last - first) * PULSE_RAW_STRIDE), warm = new Float64Array(PULSE_RAW_STRIDE);
+  for (let frame = Math.max(0, first - pulseWarmUp(config.smoothing)); frame < first; frame++) measure(frame, warm, 0);
+  for (let frame = first; frame < last; frame++) measure(frame, raw, (frame - first) * PULSE_RAW_STRIDE);
+  return { raw, overview: measureOverviewPart(part) };
+}
+
+/** Joins the parts, in track order, into the timeline and overview. */
+export function joinPulseParts(results, { length, sampleRate, channelCount }, config) {
+  const duration = length / sampleRate, follower = createPulseFollower(signalFrameIndex(duration, duration) + 1, sampleRate, duration, config);
+  let frame = 0;
+  for (const { raw } of results) for (let at = 0; at < raw.length; at += PULSE_RAW_STRIDE) follower.add(frame++, raw, at);
+  return { ...follower.timeline, ...joinOverviewParts(results.map(result => result.overview), length, channelCount) };
+}
+
+// Per frame, before anything that depends on the frames before it: three band
+// powers, fluxes and energies, brightness, RMS, novelty and audibility.
+const PULSE_RAW_STRIDE = 13;
+
+/** Spectral measurements of the frames of a track or of a cut from it. Frames
+ * must be asked for in order, as flux compares each with the one before. */
+function createPulseMeter({ channels, start, length, sampleRate }, config) {
+  const { bands: ranges, fftSize, smoothing } = config;
   const fft = createFFT(fftSize);
   const bins = fftSize / 2;
   const binMasks = new Uint8Array(bins);
@@ -82,16 +127,10 @@ export function createPulseFeatureBuilder(channels, sampleRate, options = {}) {
   const bands = new Float64Array(3);
   const flux = new Float64Array(3);
   const byteSums = new Float64Array(3);
-  const fast = new Float64Array(3);
-  const slow = new Float64Array(3);
+  const firstMagnitudes = new Float32Array(bins), secondMagnitudes = new Float32Array(bins);
   const audibleStart = Math.max(1, Math.ceil(20 * fftSize / sampleRate));
   const audibleEnd = Math.min(bins - 1, Math.floor(Math.min(20000, sampleRate / 2) * fftSize / sampleRate));
   const rmsWindow = Math.max(1, Math.round(sampleRate * .05));
-  const onsetSeparation = Math.ceil(.12 * ANALYSIS_FPS);
-  const noveltyRate = 1 - Math.exp(-1 / (ANALYSIS_FPS * .6));
-  let noveltyMean = 0, previousNovelty = 0, olderNovelty = 0;
-  let previousThreshold = Infinity, previousAudible = false, lastOnset = -onsetSeparation;
-  let lastOnsetTime = -Infinity;
   const binOf = frequency => Math.max(0, Math.min(bins - 1, Math.round(frequency * fftSize / sampleRate)));
   ranges.forEach((range, band) => {
     const low = binOf(range.min), high = Math.max(low, binOf(range.max));
@@ -103,89 +142,114 @@ export function createPulseFeatureBuilder(channels, sampleRate, options = {}) {
   const analyserScale = .21 * (fftSize - 1) / fftSize;
   const maxDecibels = -26 - 3 * Math.log2(fftSize / 2048);
   const byteScale = 255 / (maxDecibels + 100);
-  let cursor = 0;
 
-  function step(frameBudget = 120) {
-    const target = Math.min(frames, cursor + Math.max(1, Math.floor(frameBudget)));
-    for (; cursor < target; cursor++) {
-      if (cursor === 0) continue;
-      const endSample = Math.min(length, Math.round(cursor * sampleRate / ANALYSIS_FPS));
-      const beginSample = Math.max(0, endSample - rmsWindow);
-      let squareSum = 0;
-      power.fill(0);
-      for (const channel of channels) {
-        for (let sample = beginSample; sample < endSample; sample++) squareSum += channel[sample] ** 2;
-        const magnitudes = fft.magnitudes(channel, endSample);
-        for (let bin = 0; bin < bins; bin++) {
-          power[bin] += magnitudes[bin] * magnitudes[bin];
-        }
+  return (frame, raw, at) => {
+    if (frame === 0) { raw.fill(0, at, at + PULSE_RAW_STRIDE); raw[at + 10] = PULSE_SILENCE_DB; return; }
+    const endSample = Math.min(length, Math.round(frame * sampleRate / ANALYSIS_FPS)) - start;
+    const beginSample = Math.max(0, endSample - rmsWindow);
+    let squareSum = 0;
+    power.fill(0);
+    for (const channel of channels) for (let sample = beginSample; sample < endSample; sample++) squareSum += channel[sample] ** 2;
+    // Channels share a transform two by two.
+    for (let index = 0; index < channels.length; index += 2) {
+      if (index + 1 < channels.length) {
+        fft.magnitudePair(channels[index], endSample, channels[index + 1], endSample, firstMagnitudes, secondMagnitudes);
+        for (let bin = 0; bin < bins; bin++) power[bin] += firstMagnitudes[bin] * firstMagnitudes[bin] + secondMagnitudes[bin] * secondMagnitudes[bin];
+      } else {
+        const magnitudes = fft.magnitudes(channels[index], endSample);
+        for (let bin = 0; bin < bins; bin++) power[bin] += magnitudes[bin] * magnitudes[bin];
       }
-      const rmsPower = squareSum / Math.max(1, (endSample - beginSample) * channels.length);
-      const rmsDb = Math.max(PULSE_SILENCE_DB, 10 * Math.log10(Math.max(1e-20, rmsPower)));
-      let totalPower = 0, weightedFrequency = 0, totalMagnitude = 0, spectralFlux = 0;
-      bands.fill(0); flux.fill(0); byteSums.fill(0);
-      for (let bin = 0; bin < bins; bin++) {
-        const mask = binMasks[bin];
-        const audible = bin >= audibleStart && bin <= audibleEnd;
-        if (!mask && !audible) continue;
-        const averagedPower = power[bin] / channels.length;
-        const magnitude = Math.sqrt(averagedPower);
-        const change = Math.max(0, magnitude - previous[bin]);
-        previous[bin] = magnitude;
-        if (audible) {
-          totalPower += averagedPower;
-          weightedFrequency += averagedPower * bin * sampleRate / fftSize;
-          totalMagnitude += magnitude;
-          spectralFlux += change;
-        }
-        if (!mask) continue;
-        smoothedMagnitude[bin] = smoothing * smoothedMagnitude[bin] + (1 - smoothing) * magnitude * analyserScale;
-        const db = 20 * Math.log10(Math.max(1e-20, smoothedMagnitude[bin]));
-        const byte = Math.floor(Math.max(0, Math.min(255, (db + 100) * byteScale)));
-        for (let band = 0; band < 3; band++) {
-          if (!(mask & (1 << band))) continue;
-          bands[band] += averagedPower;
-          flux[band] += change;
-          byteSums[band] += byte;
-        }
-      }
-      for (let band = 0; band < 3; band++) {
-        const energy = (byteSums[band] / bandCounts[band] / 255) ** 1.18;
-        fast[band] += (energy - fast[band]) * .55;
-        slow[band] += (energy - slow[band]) * .055;
-      }
-      const base = cursor * PULSE_FEATURE_STRIDE;
-      data.set(bands, base);
-      data.set(flux, base + 3);
-      data.set(fast, base + 6);
-      data.set(slow, base + 9);
-      data[base + 12] = totalPower > 1e-16 ? weightedFrequency / totalPower : 0;
-      data[base + 13] = rmsDb;
-
-      // Relative positive flux is invariant to gain. The absolute silence gate
-      // suppresses numerical leakage, while the adaptive floor ignores ordinary
-      // sustained-tone motion and slow fades. Confirm the preceding peak now,
-      // rather than writing a future-informed event back into an earlier frame.
-      const audible = rmsDb > -72;
-      const novelty = audible && totalMagnitude > 1e-8 ? Math.min(1, spectralFlux / totalMagnitude) : 0;
-      const threshold = Math.max(.08, noveltyMean * 1.6 + .02);
-      const frameTime = Math.min(duration, cursor / ANALYSIS_FPS);
-      if (previousAudible && previousNovelty > previousThreshold && previousNovelty > olderNovelty
-        && previousNovelty >= novelty && cursor - lastOnset >= onsetSeparation && frameTime - lastOnsetTime >= .12) {
-        data[base + 14] = previousNovelty;
-        lastOnset = cursor;
-        lastOnsetTime = frameTime;
-      }
-      noveltyMean += (novelty - noveltyMean) * noveltyRate;
-      olderNovelty = previousNovelty;
-      previousNovelty = novelty;
-      previousThreshold = threshold;
-      previousAudible = audible;
     }
-    return cursor / frames;
+    const rmsPower = squareSum / Math.max(1, (endSample - beginSample) * channels.length);
+    const rmsDb = Math.max(PULSE_SILENCE_DB, 10 * Math.log10(Math.max(1e-20, rmsPower)));
+    let totalPower = 0, weightedFrequency = 0, totalMagnitude = 0, spectralFlux = 0;
+    bands.fill(0); flux.fill(0); byteSums.fill(0);
+    for (let bin = 0; bin < bins; bin++) {
+      const mask = binMasks[bin];
+      const audible = bin >= audibleStart && bin <= audibleEnd;
+      if (!mask && !audible) continue;
+      const averagedPower = power[bin] / channels.length;
+      const magnitude = Math.sqrt(averagedPower);
+      const change = Math.max(0, magnitude - previous[bin]);
+      previous[bin] = magnitude;
+      if (audible) {
+        totalPower += averagedPower;
+        weightedFrequency += averagedPower * bin * sampleRate / fftSize;
+        totalMagnitude += magnitude;
+        spectralFlux += change;
+      }
+      if (!mask) continue;
+      smoothedMagnitude[bin] = smoothing * smoothedMagnitude[bin] + (1 - smoothing) * magnitude * analyserScale;
+      const db = 20 * Math.log10(Math.max(1e-20, smoothedMagnitude[bin]));
+      const byte = Math.floor(Math.max(0, Math.min(255, (db + 100) * byteScale)));
+      for (let band = 0; band < 3; band++) {
+        if (!(mask & (1 << band))) continue;
+        bands[band] += averagedPower;
+        flux[band] += change;
+        byteSums[band] += byte;
+      }
+    }
+    for (let band = 0; band < 3; band++) {
+      raw[at + band] = bands[band];
+      raw[at + 3 + band] = flux[band];
+      raw[at + 6 + band] = (byteSums[band] / bandCounts[band] / 255) ** 1.18;
+    }
+    const audible = rmsDb > -72;
+    raw[at + 9] = totalPower > 1e-16 ? weightedFrequency / totalPower : 0;
+    raw[at + 10] = rmsDb;
+    raw[at + 11] = audible && totalMagnitude > 1e-8 ? Math.min(1, spectralFlux / totalMagnitude) : 0;
+    raw[at + 12] = audible ? 1 : 0;
+  };
+}
+
+/** The part of the analysis that runs through the track frame by frame: the
+ * fast and slow followers and the attacks. Fills the timeline. */
+function createPulseFollower(frames, sampleRate, duration, config) {
+  const data = new Float32Array(frames * PULSE_FEATURE_STRIDE);
+  for (let frame = 0; frame < frames; frame++) data[frame * PULSE_FEATURE_STRIDE + 13] = PULSE_SILENCE_DB;
+  const fast = new Float64Array(3), slow = new Float64Array(3);
+  const onsetSeparation = Math.ceil(.12 * ANALYSIS_FPS);
+  const noveltyRate = 1 - Math.exp(-1 / (ANALYSIS_FPS * .6));
+  let noveltyMean = 0, previousNovelty = 0, olderNovelty = 0;
+  let previousThreshold = Infinity, previousAudible = false, lastOnset = -onsetSeparation;
+  let lastOnsetTime = -Infinity;
+
+  function add(frame, raw, at) {
+    if (frame === 0) return;
+    const base = frame * PULSE_FEATURE_STRIDE;
+    for (let band = 0; band < 3; band++) {
+      const energy = raw[at + 6 + band];
+      fast[band] += (energy - fast[band]) * .55;
+      slow[band] += (energy - slow[band]) * .055;
+      data[base + band] = raw[at + band];
+      data[base + 3 + band] = raw[at + 3 + band];
+      data[base + 6 + band] = fast[band];
+      data[base + 9 + band] = slow[band];
+    }
+    data[base + 12] = raw[at + 9];
+    data[base + 13] = raw[at + 10];
+
+    // Relative positive flux is invariant to gain. The absolute silence gate
+    // suppresses numerical leakage, while the adaptive floor ignores ordinary
+    // sustained-tone motion and slow fades. Confirm the preceding peak now,
+    // rather than writing a future-informed event back into an earlier frame.
+    const novelty = raw[at + 11];
+    const threshold = Math.max(.08, noveltyMean * 1.6 + .02);
+    const frameTime = Math.min(duration, frame / ANALYSIS_FPS);
+    if (previousAudible && previousNovelty > previousThreshold && previousNovelty > olderNovelty
+      && previousNovelty >= novelty && frame - lastOnset >= onsetSeparation && frameTime - lastOnsetTime >= .12) {
+      data[base + 14] = previousNovelty;
+      lastOnset = frame;
+      lastOnsetTime = frameTime;
+    }
+    noveltyMean += (novelty - noveltyMean) * noveltyRate;
+    olderNovelty = previousNovelty;
+    previousNovelty = novelty;
+    previousThreshold = threshold;
+    previousAudible = raw[at + 12] > 0;
   }
 
-  return { step, get done() { return cursor >= frames; }, timeline: { data, frames, sampleRate, duration, ...config } };
+  return { add, timeline: { data, frames, sampleRate, duration, ...config } };
 }
 
 /** Return independent row values so scene code cannot mutate the shared track
@@ -215,54 +279,86 @@ export function readPulseFrame(timeline, frameIndex) {
 export function createPulseOverviewBuilder(channels, sampleRate, { overviewBins = OVERVIEW_BINS } = {}) {
   validateChannels(channels, sampleRate);
   if (!Number.isInteger(overviewBins) || overviewBins < 1) throw new Error('Overview bin count must be a positive integer');
-  const length = channels[0].length;
-  const peaks = new Float32Array(overviewBins);
-  const rmsPeaks = new Float32Array(overviewBins);
-  const powers = new Float64Array(overviewBins);
-  const counts = new Uint32Array(overviewBins);
+  const length = channels[0].length, part = { channels, start: 0, length };
+  const peaks = new Float32Array(overviewBins), rmsPeaks = new Float32Array(overviewBins), powers = new Float64Array(overviewBins);
   let cursor = 0, done = false;
 
   function step(sampleBudget = 262144) {
     const target = Math.min(length, cursor + Math.max(1, Math.floor(sampleBudget)));
-    for (; cursor < target; cursor++) {
-      const bin = Math.min(overviewBins - 1, Math.floor(cursor * overviewBins / length));
-      for (const channel of channels) {
-        const value = channel[cursor];
-        peaks[bin] = Math.max(peaks[bin], Math.abs(value));
-        powers[bin] += value * value;
-      }
-      counts[bin]++;
-    }
-    if (cursor === length && !done) {
-      // Expand source samples into adjacent bins for sub-bin-size clips; these
-      // must not acquire artificial silent gaps simply due to their duration.
-      if (length < overviewBins) {
-        for (let bin = 0; bin < overviewBins; bin++) {
-          const sample = Math.floor(bin * length / overviewBins);
-          let peak = 0, power = 0;
-          for (const channel of channels) {
-            peak = Math.max(peak, Math.abs(channel[sample]));
-            power += channel[sample] ** 2;
-          }
-          peaks[bin] = peak;
-          powers[bin] = power;
-          counts[bin] = 1;
-        }
-      }
-      let maxPeak = 0, maxRms = 0;
-      for (let bin = 0; bin < overviewBins; bin++) {
-        rmsPeaks[bin] = counts[bin] ? Math.sqrt(powers[bin] / (counts[bin] * channels.length)) : 0;
-        maxPeak = Math.max(maxPeak, peaks[bin]);
-        maxRms = Math.max(maxRms, rmsPeaks[bin]);
-      }
-      for (let bin = 0; bin < overviewBins; bin++) {
-        if (maxPeak > 0) peaks[bin] /= maxPeak;
-        if (maxRms > 0) rmsPeaks[bin] /= maxRms;
-      }
-      done = true;
-    }
+    addToOverview(peaks, powers, 0, part, cursor, target, overviewBins);
+    cursor = target;
+    if (cursor === length && !done) { normaliseOverview(peaks, rmsPeaks, powers, length, channels.length); done = true; }
     return cursor / length;
   }
 
   return { step, get done() { return done; }, summary: { peaks, rmsPeaks } };
+}
+
+/** First sample of an overview bin. */
+const overviewStart = (bin, bins, length) => Math.ceil(bin * length / bins);
+
+/** Adds the samples `from`–`to` of the track to bins stored from `firstBin` on. */
+function addToOverview(peaks, powers, firstBin, { channels, start, length }, from, to, bins) {
+  if (length < bins) {
+    // Expand source samples into adjacent bins for sub-bin-size clips; these
+    // must not acquire artificial silent gaps simply due to their duration.
+    for (let bin = 0; bin < bins; bin++) {
+      const sample = Math.floor(bin * length / bins);
+      if (sample < from || sample >= to) continue;
+      for (const channel of channels) {
+        const value = channel[sample - start];
+        peaks[bin - firstBin] = Math.max(peaks[bin - firstBin], Math.abs(value));
+        powers[bin - firstBin] += value * value;
+      }
+    }
+    return;
+  }
+  for (let bin = Math.floor(from * bins / length); from < to; bin++) {
+    const end = Math.min(to, overviewStart(bin + 1, bins, length));
+    let peak = peaks[bin - firstBin], power = 0;
+    for (const channel of channels) for (let i = from - start; i < end - start; i++) {
+      const value = channel[i], magnitude = value < 0 ? -value : value;
+      if (magnitude > peak) peak = magnitude;
+      power += value * value;
+    }
+    peaks[bin - firstBin] = peak;
+    powers[bin - firstBin] += power;
+    from = end;
+  }
+}
+
+function normaliseOverview(peaks, rmsPeaks, powers, length, channelCount) {
+  const bins = peaks.length;
+  let maxPeak = 0, maxRms = 0;
+  for (let bin = 0; bin < bins; bin++) {
+    const samples = length < bins ? 1 : overviewStart(bin + 1, bins, length) - overviewStart(bin, bins, length);
+    rmsPeaks[bin] = Math.sqrt(powers[bin] / (samples * channelCount));
+    maxPeak = Math.max(maxPeak, peaks[bin]);
+    maxRms = Math.max(maxRms, rmsPeaks[bin]);
+  }
+  for (let bin = 0; bin < bins; bin++) {
+    if (maxPeak > 0) peaks[bin] /= maxPeak;
+    if (maxRms > 0) rmsPeaks[bin] /= maxRms;
+  }
+}
+
+/** One part's share of the overview: only the bins it touches. */
+export function measureOverviewPart(part, bins = OVERVIEW_BINS) {
+  const { length, sampleRate } = part;
+  const [from, to] = partRange(part, sampleRate, length);
+  const first = length < bins ? 0 : Math.floor(from * bins / length), last = length < bins ? bins : Math.floor((to - 1) * bins / length) + 1;
+  const peaks = new Float32Array(last - first), powers = new Float64Array(last - first);
+  addToOverview(peaks, powers, first, part, from, to, bins);
+  return { first, peaks, powers };
+}
+
+/** The overview from every part; neighbours may share a bin. */
+export function joinOverviewParts(parts, length, channelCount, bins = OVERVIEW_BINS) {
+  const peaks = new Float32Array(bins), rmsPeaks = new Float32Array(bins), powers = new Float64Array(bins);
+  for (const part of parts) for (let i = 0; i < part.peaks.length; i++) {
+    peaks[part.first + i] = Math.max(peaks[part.first + i], part.peaks[i]);
+    powers[part.first + i] += part.powers[i];
+  }
+  normaliseOverview(peaks, rmsPeaks, powers, length, channelCount);
+  return { peaks, rmsPeaks };
 }

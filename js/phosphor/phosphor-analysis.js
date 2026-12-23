@@ -1,22 +1,21 @@
+import { runParts } from '../parallel-analysis.js';
 import { createSignalFrame, fillSignalFrame } from '../atlas/signal-atlas-analysis-core.js';
-import { ANALYSIS_FPS, PHOSPHOR_FFT_SIZE, PHOSPHOR_BANDS, readPhosphorFrame } from './phosphor-analysis-core.js';
+import { ANALYSIS_FPS, PHOSPHOR_FFT_SIZE, PHOSPHOR_BANDS, readPhosphorFrame, phosphorMargins } from './phosphor-analysis-core.js';
 
 export { createSignalFrame };
 const abortError = () => new DOMException('Audio analysis was replaced or reset', 'AbortError');
 
-/** Whole-track telemetry is computed once in a worker; preview, seeks and export read the same rows.
+/** Whole-track telemetry is computed once, on several cores; preview, seeks and export read the same rows.
  * The decoded buffer stays on the main thread for playback and for the scope's raw PCM. */
 export function createPhosphorAnalysis() {
-  let worker = null, generation = 0, epoch = 0, requestId = 0;
-  let audioBuffer = null, channels = null, summary = null, pendingLoad = null;
+  let job = null, epoch = 0;
+  let audioBuffer = null, channels = null, summary = null;
   let disposed = false;
 
   function release(error = abortError()) {
-    generation++;
     epoch++;
-    worker?.terminate();
-    worker = null;
-    if (pendingLoad) { pendingLoad.reject(error); pendingLoad = null; }
+    job?.cancel(error);
+    job = null;
     summary = null;
     audioBuffer = null;
     channels = null;
@@ -33,37 +32,24 @@ export function createPhosphorAnalysis() {
     release();
     audioBuffer = input;
     channels = sourceChannels;
-    const token = generation;
-    const id = ++requestId;
-    const promise = new Promise((resolve, reject) => { pendingLoad = { id, resolve, reject, onProgress }; });
+    onProgress?.(0);
+    const current = job = runParts({
+      url: new URL('./phosphor-analysis-worker.js', import.meta.url), channels: sourceChannels, sampleRate: input.sampleRate,
+      ...phosphorMargins(input.sampleRate), onProgress, failure: 'Phosphor audio analysis failed',
+    });
+    let result;
     try {
-      const copies = sourceChannels.map(channel => channel.slice());
-      const currentWorker = new Worker(new URL('./phosphor-analysis-worker.js', import.meta.url), { type: 'module' });
-      worker = currentWorker;
-      const isCurrent = () => !disposed && generation === token && worker === currentWorker;
-      currentWorker.onmessage = ({ data: message }) => {
-        if (!isCurrent() || message.generation !== token || message.id !== pendingLoad?.id) return;
-        if (message.type === 'progress') pendingLoad.onProgress?.(message.progress);
-        else if (message.type === 'loaded') {
-          summary = message.summary;
-          const request = pendingLoad;
-          pendingLoad = null;
-          currentWorker.terminate();
-          worker = null;
-          request.resolve(getInfo());
-        } else if (message.type === 'error') release(new Error(message.error));
-      };
-      currentWorker.onerror = event => {
-        if (isCurrent()) release(new Error(event.message || 'Phosphor audio analysis worker failed'));
-      };
-      currentWorker.onmessageerror = () => {
-        if (isCurrent()) release(new Error('Phosphor audio analysis worker returned unreadable data'));
-      };
-      onProgress?.(0);
-      currentWorker.postMessage({ type: 'load', id, generation: token, channels: copies, sampleRate: input.sampleRate },
-        copies.map(channel => channel.buffer));
-    } catch (error) { release(error); }
-    return promise;
+      result = await current.promise;
+    } catch (error) {
+      // A load that was replaced must not clear the one that replaced it.
+      if (job === current) release(error);
+      throw error;
+    }
+    if (job !== current) throw abortError();
+    job = null;
+    summary = result;
+    onProgress?.(1);
+    return getInfo();
   }
 
   function getRange(startFrame, endFrame, { onProgress } = {}) {
@@ -105,7 +91,7 @@ export function createPhosphorAnalysis() {
       bpm: summary?.bpm ?? NaN, bandReferences: summary ? [...summary.bandReferences] : [NaN, NaN, NaN],
       bands: PHOSPHOR_BANDS.map(band => ({ ...band })),
       featureBytes: summary?.data.byteLength || 0, overviewBytes: (summary?.peaks.byteLength || 0) + (summary?.rmsPeaks.byteLength || 0),
-      cachedFrames: summary?.frames || 0, cacheBytes: 0, workerActive: !!worker, loaded: !!summary };
+      cachedFrames: summary?.frames || 0, cacheBytes: 0, workerActive: !!job, loaded: !!summary };
   }
 
   return { load, getRange, getFrame, getCachedFrame, prefetch, sampleAt, getLevels, reset, getInfo, dispose,

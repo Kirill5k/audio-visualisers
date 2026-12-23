@@ -1,26 +1,25 @@
+import { runParts } from '../parallel-analysis.js';
 import { createSignalFrame, fillSignalFrame, signalFrameIndex } from '../atlas/signal-atlas-analysis-core.js';
-import { SUITE_FFT_SIZE, SUITE_FPS } from './suite-analysis-core.js';
+import { SUITE_FFT_SIZE, SUITE_FPS, suiteMargins, orbitWindows, findTriggers } from './suite-analysis-core.js';
 import { createSuiteModel } from './suite-model.js';
 
 const PLAYER_FPS = 60;
 const abortError = () => new DOMException('Audio analysis was replaced or reset', 'AbortError');
 
-/** Whole-track features for the Logic, Star, Orbit, Density, Zoom and Exchange
- * variations, computed once in a worker. Their scenes read `model` at the
- * playback time instead of a scrolling history, so the rows handed to the
- * player only carry the clock. The decoded buffer stays on the main thread for
+/** Whole-track features for the Logic, Star, Orbit, Density, Zoom, Exchange,
+ * Seismic and Rings variations, computed once, on several cores. Their scenes
+ * read `model` at the playback time instead of a scrolling history, so the rows
+ * handed to the player only carry the clock. The decoded buffer stays on the main thread for
  * playback and for everything measured from raw samples while drawing. */
 export function createSuiteAnalysis() {
-  let worker = null, generation = 0, epoch = 0, requestId = 0;
-  let audioBuffer = null, channels = null, summary = null, model = null, pendingLoad = null;
+  let job = null, epoch = 0;
+  let audioBuffer = null, channels = null, summary = null, model = null;
   let disposed = false, playerFrames = 0;
 
   function release(error = abortError()) {
-    generation++;
     epoch++;
-    worker?.terminate();
-    worker = null;
-    if (pendingLoad) { pendingLoad.reject(error); pendingLoad = null; }
+    job?.cancel(error);
+    job = null;
     summary = null;
     model = null;
     audioBuffer = null;
@@ -39,39 +38,26 @@ export function createSuiteAnalysis() {
     release();
     audioBuffer = input;
     channels = sourceChannels;
-    const token = generation;
-    const id = ++requestId;
-    const promise = new Promise((resolve, reject) => { pendingLoad = { id, resolve, reject, onProgress }; });
+    onProgress?.(0);
+    const current = job = runParts({
+      url: new URL('./suite-analysis-worker.js', import.meta.url), channels: sourceChannels, sampleRate: input.sampleRate,
+      extra: orbitWindows(sourceChannels, input.sampleRate), ...suiteMargins(input.sampleRate), onProgress, failure: 'Atlas audio analysis failed',
+    });
+    let result;
     try {
-      const copies = sourceChannels.map(channel => channel.slice());
-      const currentWorker = new Worker(new URL('./suite-analysis-worker.js', import.meta.url), { type: 'module' });
-      worker = currentWorker;
-      const isCurrent = () => !disposed && generation === token && worker === currentWorker;
-      currentWorker.onmessage = ({ data: message }) => {
-        if (!isCurrent() || message.generation !== token || message.id !== pendingLoad?.id) return;
-        if (message.type === 'progress') pendingLoad.onProgress?.(message.progress);
-        else if (message.type === 'loaded') {
-          summary = message.summary;
-          model = createSuiteModel(summary, channels);
-          playerFrames = signalFrameIndex(summary.duration, summary.duration) + 1;
-          const request = pendingLoad;
-          pendingLoad = null;
-          currentWorker.terminate();
-          worker = null;
-          request.resolve(getInfo());
-        } else if (message.type === 'error') release(new Error(message.error));
-      };
-      currentWorker.onerror = event => {
-        if (isCurrent()) release(new Error(event.message || 'Atlas audio analysis worker failed'));
-      };
-      currentWorker.onmessageerror = () => {
-        if (isCurrent()) release(new Error('Atlas audio analysis worker returned unreadable data'));
-      };
-      onProgress?.(0);
-      currentWorker.postMessage({ type: 'load', id, generation: token, channels: copies, sampleRate: input.sampleRate },
-        copies.map(channel => channel.buffer));
-    } catch (error) { release(error); }
-    return promise;
+      result = await current.promise;
+    } catch (error) {
+      // A load that was replaced must not clear the one that replaced it.
+      if (job === current) release(error);
+      throw error;
+    }
+    if (job !== current) throw abortError();
+    job = null;
+    summary = { ...result, triggers: findTriggers(channels, result.sampleRate, result.edges[0]) };
+    model = createSuiteModel(summary, channels);
+    playerFrames = signalFrameIndex(summary.duration, summary.duration) + 1;
+    onProgress?.(1);
+    return getInfo();
   }
 
   function readFrame(frameIndex) {
@@ -118,13 +104,13 @@ export function createSuiteAnalysis() {
       + summary.bandDb.reduce((sum, band) => sum + band.byteLength, 0)
       + summary.stars.frame.byteLength + summary.stars.row.byteLength + summary.stars.level.byteLength + summary.stars.links.byteLength
       + summary.edges.reduce((sum, edges) => sum + edges.byteLength, 0) + summary.triggers.byteLength
-      + summary.cycles.time.byteLength + summary.cycles.frequency.byteLength + summary.cycles.amplitude.byteLength : 0;
+      + summary.levels.byteLength + summary.cycles.time.byteLength + summary.cycles.frequency.byteLength + summary.cycles.amplitude.byteLength : 0;
     return { fftSize: SUITE_FFT_SIZE, frequencyBinCount: SUITE_FFT_SIZE / 2, fps: PLAYER_FPS, featureFps: SUITE_FPS,
       frameCount: playerFrames, duration: summary?.duration || 0, sampleRate: summary?.sampleRate || 0,
       featureFrames: summary?.frames || 0, landmarks: summary?.stars.count || 0, triggers: summary?.triggers.length || 0,
       cycles: summary?.cycles.time.length || 0, edges: summary ? summary.edges.map(edges => edges.length) : [],
       featureBytes: bytes, overviewBytes: (summary?.peaks.byteLength || 0) + (summary?.rmsPeaks.byteLength || 0),
-      cachedFrames: playerFrames, cacheBytes: 0, workerActive: !!worker, loaded: !!summary };
+      cachedFrames: playerFrames, cacheBytes: 0, workerActive: !!job, loaded: !!summary };
   }
 
   return { load, getRange, getFrame, getCachedFrame, prefetch, sampleAt, getLevels, reset, getInfo, dispose,

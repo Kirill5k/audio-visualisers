@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Worker as NodeWorker } from 'node:worker_threads';
 import {
-  analyseSuite, buildSuiteFeatures, suiteTransferables, findLandmarks, digitise, orbitAt, rowMapper, hzRow, rowHz, byteToDb,
+  analyseSuite, findLandmarks, digitise, orbitAt, rowMapper, hzRow, rowHz, byteToDb,
   GRID_ROWS, GRID_FLOOR_DB, SUITE_FPS, SUITE_FFT_SIZE, HISTOGRAM_BINS, ORBIT_BANDS,
 } from '../js/atlas-suite/suite-analysis-core.js';
+import { buffersOf } from '../js/parallel-analysis.js';
 import { createSuiteAnalysis } from '../js/atlas-suite/suite-analysis.js';
 import { createSuiteModel, powerAt, rowsAt, once } from '../js/atlas-suite/suite-model.js';
 import { createFFT, lowerBound, noteOf } from '../js/atlas-suite/suite-dsp.js';
@@ -103,25 +104,20 @@ test('the summary follows kicks, tones and the level of a synthetic mix', () => 
   assert.ok(summary.orbitDb[0] > summary.orbitDb[2], 'the low band is the loudest');
   assert.ok(Number.isFinite(summary.bassDb));
 
-  // The first channel now holds the mono mix; every buffer can be transferred once.
-  assert.deepEqual(left, right);
-  const buffers = suiteTransferables(summary);
-  assert.equal(new Set(buffers).size, buffers.length);
-  assert.ok(buffers.every(item => item instanceof ArrayBuffer));
+  // The input is left alone, and no result is a view of something larger.
+  assert.deepEqual(left, study());
+  const views = [];
+  const collect = value => { if (ArrayBuffer.isView(value)) views.push(value); else if (value && typeof value === 'object') Object.values(value).forEach(collect); };
+  collect(summary);
+  assert.equal(buffersOf(summary).length, views.length);
+  assert.ok(views.every(view => view.byteLength === view.buffer.byteLength));
 });
 
-test('the mono mix is the mean of the first two channels and progress only moves forward', () => {
+test('the mono mix is the mean of the first two channels', () => {
   const a = tone(220, 1, .5), b = tone(220, 1, -.5);
   const cancelled = analyseSuite([a, b], rate);
   assert.ok(cancelled.rms.every(value => value < -100), 'opposite channels cancel');
-  assert.ok(a.every(value => value === 0));
-  const builder = buildSuiteFeatures([tone(220, 2, .5)], rate), progress = [];
-  let step = builder.next();
-  while (!step.done) { progress.push(step.value); step = builder.next(); }
-  assert.ok(progress.length > 5);
-  assert.ok(progress.every((value, index) => value >= 0 && value <= 1 && (index === 0 || value >= progress[index - 1])));
-  assert.equal(progress.at(-1), 1);
-  close(step.value.rms[50], 20 * Math.log10(.5 / Math.SQRT2), .1, 'RMS of a sine in dBFS');
+  close(analyseSuite([tone(220, 2, .5)], rate).rms[50], 20 * Math.log10(.5 / Math.SQRT2), .1, 'RMS of a sine in dBFS');
   assert.throws(() => analyseSuite([], rate), /channels/);
   assert.throws(() => analyseSuite([new Float32Array(4), new Float32Array(5)], rate), /equal length/);
 });
@@ -312,8 +308,8 @@ test('replacing or disposing aborts pending loads; stale worker errors cannot cl
   workers[0].onerror({ message: 'late failure' });
   assert.equal(analysis.buffer, input);
   assert.equal(workers[1].terminated, undefined);
-  assert.equal(workers[1].request.channels[0].length, input.length);
-  assert.notEqual(workers[1].request.channels[0], input.getChannelData(0), 'the worker receives a copy');
+  assert.equal(workers[1].request.part.channels[0].length, input.length);
+  assert.notEqual(workers[1].request.part.channels[0], input.getChannelData(0), 'the worker receives a copy');
   analysis.dispose();
   await Promise.all([firstRejected, secondRejected]);
   assert.ok(workers.every(worker => worker.terminated));

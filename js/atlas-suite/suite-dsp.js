@@ -1,6 +1,8 @@
 // Signal-processing toolkit shared by the Atlas suite analysis (worker) and its
 // on-demand measurements (main thread): pure functions and typed arrays only.
 
+import { createButterflies } from '../fft-butterflies.js';
+
 export const clamp = (value, low = 0, high = 1) => Math.max(low, Math.min(high, value));
 export const toDb = amplitude => 20 * Math.log10(Math.max(amplitude, 1e-10));
 
@@ -14,11 +16,7 @@ export function createFFT(size) {
     for (let bit = 0; bit < levels; bit++) r |= ((i >> bit) & 1) << (levels - 1 - bit);
     reverse[i] = r;
   }
-  const cos = new Float64Array(size / 2), sin = new Float64Array(size / 2);
-  for (let i = 0; i < size / 2; i++) {
-    cos[i] = Math.cos(2 * Math.PI * i / size);
-    sin[i] = Math.sin(2 * Math.PI * i / size);
-  }
+  const butterflies = createButterflies(size);
   // Hann window. With `magnitudeScale` a full-scale sine reads 1.0 at its peak bin.
   const window = new Float64Array(size);
   for (let i = 0; i < size; i++) window[i] = .5 - .5 * Math.cos(2 * Math.PI * i / size);
@@ -32,18 +30,7 @@ export function createFFT(size) {
           const m = im[i]; im[i] = im[j]; im[j] = m;
         }
       }
-      for (let span = 2; span <= size; span <<= 1) {
-        const half = span >> 1, step = size / span;
-        for (let start = 0; start < size; start += span) {
-          for (let j = 0, k = 0; j < half; j++, k += step) {
-            const a = start + j, b = a + half;
-            const tr = re[b] * cos[k] + im[b] * sin[k];
-            const ti = im[b] * cos[k] - re[b] * sin[k];
-            re[b] = re[a] - tr; im[b] = im[a] - ti;
-            re[a] += tr; im[a] += ti;
-          }
-        }
-      }
+      butterflies(re, im);
     },
   };
 }

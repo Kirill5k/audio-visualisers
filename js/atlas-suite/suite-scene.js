@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createWaveformMinimap, rectToWorld } from '../monitor-charts.js';
 import { formatTrackTime } from '../atlas/signal-atlas-setlist.js';
 import { createPainter } from './suite-painter.js';
-import { createDraw, resolvePalette, spaced, W, H, LEFT, RIGHT } from './suite-draw.js';
+import { createDraw, resolvePalette, spaced, shortTime, W, H, LEFT, RIGHT, FULL } from './suite-draw.js';
 
 const BLACK = new THREE.Color('#000000');
 const RECTS = Object.freeze({
@@ -10,6 +10,7 @@ const RECTS = Object.freeze({
   overview: { x: .06, y: .56, w: .88, h: .14 },
   textReserve: { x: 0, y: .75, w: 1, h: .25 },
 });
+const FULL_RECTS = Object.freeze({ charts: { x: 0, y: .08, w: 1, h: .92 }, textReserve: { x: 0, y: 1, w: 1, h: 0 } });
 const clamp = value => Math.max(0, Math.min(1, value));
 /** Where the Track Overview's bars are drawn, in design units. */
 export const OVERVIEW_BOX = (() => {
@@ -21,15 +22,18 @@ export const OVERVIEW_BOX = (() => {
  * to a mesh painter every frame and its text and guides to keyed label layers;
  * the host owns the renderer, the Track Overview and the shared chrome. All
  * drawing shares the capture canvas; the last quarter is also protected by a
- * hard scissor. */
+ * hard scissor. A variation marked `fullFrame` gets the whole frame instead: no
+ * Track Overview, no reserved quarter, only the header and the two clocks. */
 export function createSuiteScene(stage, settings, variation) {
+  const full = variation.fullFrame === true;
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
   renderer.setClearColor(BLACK, 1);
   renderer.autoClear = false;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NoToneMapping;
   stage.appendChild(renderer.domElement);
-  renderer.domElement.setAttribute('aria-label', `${variation.name}: audio charts above track overview; lower quarter reserved for titles`);
+  renderer.domElement.setAttribute('aria-label', full ? `${variation.name}: the whole mix, filling the frame`
+    : `${variation.name}: audio charts above track overview; lower quarter reserved for titles`);
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-50, 50, 50 / (16 / 9), -50 / (16 / 9), -10, 10);
   camera.position.z = 5;
@@ -43,7 +47,7 @@ export function createSuiteScene(stage, settings, variation) {
   const painter = createPainter();
   painter.mesh.renderOrder = 50;
   charts.add(painter.mesh);
-  const minimap = createWaveformMinimap(scene, RECTS.overview, {
+  const minimap = full ? null : createWaveformMinimap(scene, RECTS.overview, {
     color: state.palette.overview, playedColor: state.palette.played, playheadColor: state.palette.overview,
     style: 'reflected-bars', barWidth: 2.3, barGap: .55,
   });
@@ -53,13 +57,16 @@ export function createSuiteScene(stage, settings, variation) {
   // show changes; "under" layers sit beneath the painted geometry, "over" above.
   const px = (x, y, w, h) => ({ x: x / W, y: y / H, w: w / W, h: h / H });
   const layers = [
-    makeLabelLayer('chrome', { x: .05, y: .032, w: .9, h: .05 }, 'under'),
+    makeLabelLayer('chrome', full ? px(FULL.left - 4, 30, FULL.right - FULL.left + 8, 54) : { x: .05, y: .032, w: .9, h: .05 }, 'under'),
     ...instance.layers.map(layer => makeLabelLayer(layer.name, px(...layer.rect), layer.order, layer)),
+  ];
+  if (full) layers.push(makeLabelLayer('clocks', px(FULL.left - 4, FULL.foot - 22, FULL.right - FULL.left + 8, 30), 'over'));
+  else layers.push(
     makeLabelLayer('overviewHeader', { x: .06, y: .51, w: .88, h: .04 }, 'over'),
     // Room for the largest carets at both track edges, above the time labels.
     makeLabelLayer('overviewMarkers', { x: .05, y: .69, w: .9, h: .025 }, 'over'),
     makeLabelLayer('overviewFooter', { x: .055, y: .704, w: .89, h: .037 }, 'over'),
-  ];
+  );
 
   function makeLabelLayer(name, rect, order, source = null) {
     const canvas = document.createElement('canvas');
@@ -68,7 +75,7 @@ export function createSuiteScene(stage, settings, variation) {
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
     mesh.renderOrder = order === 'under' ? 5 : 100;
     scene.add(mesh);
-    return { name, rect, order, source, canvas, ctx, material, mesh, texture: null, key: '', uploads: 0, left: 0, top: 0 };
+    return { name, rect, order, source, canvas, ctx, material, mesh, texture: null, key: '', uploads: 0, left: 0, top: 0, box: null };
   }
 
   function resizeLabels() {
@@ -90,16 +97,42 @@ export function createSuiteScene(stage, settings, variation) {
       }
       layer.left = left; layer.top = top;
       const box = rectToWorld({ x: left / deviceWidth, y: top / deviceHeight, w: w / deviceWidth, h: h / deviceHeight }, aspect, 0);
+      layer.box = box;
       mesh.scale.set(box.width, box.height, 1);
       mesh.position.set(box.cx, box.cy, 0);
       layer.key = '';
     }
   }
 
+  /** Moves, scales or fades a finished layer without redrawing it. `place` gives
+   * `{ dx, dy, scale, x, y, alpha }` in design units; (x, y) is what `scale` keeps
+   * in place. `snap` rounds the move to whole device pixels, for text that stays. */
+  function placeLayers() {
+    const unit = 100 / W;
+    for (const { source, mesh, material, box } of layers) {
+      if (!source?.place) continue;
+      const { dx = 0, dy = 0, scale = 1, x = 0, y = 0, alpha = 1, snap = false } = source.place(frameState) || {};
+      const pixels = renderer.domElement.width / W, moved = value => (snap ? Math.round(value * pixels) / pixels : value) * unit;
+      const originX = x * unit - 50, originY = 50 / aspect - y * unit;
+      mesh.scale.set(box.width * scale, box.height * scale, 1);
+      mesh.position.set(originX + (box.cx - originX) * scale + moved(dx), originY + (box.cy - originY) * scale - moved(dy), 0);
+      material.opacity = clamp(alpha);
+      mesh.visible = alpha > 0;
+    }
+  }
+
+  const metaText = hasAudio => hasAudio ? instance.meta?.(frameState) || `${variation.meta}  /  ${(sampleRate / 1000).toFixed(1)} kHz` : 'AN AUDIOVISUAL INSTRUMENT';
+
   function drawChrome(ctx, hasAudio) {
+    if (full) {
+      draw.rule(ctx, FULL.left, FULL.rule, FULL.right, FULL.rule);
+      draw.text(ctx, spaced(variation.name), FULL.left, FULL.header, { color: state.palette.text, size: 21 });
+      draw.text(ctx, metaText(hasAudio), FULL.right, FULL.header, { align: 'right', size: 18 });
+      return;
+    }
     draw.rule(ctx, LEFT, .073 * H, RIGHT, .073 * H);
     draw.text(ctx, spaced(variation.name), LEFT, .052 * H, { color: state.palette.text, size: 18 });
-    draw.text(ctx, hasAudio ? `${variation.meta}  /  ${(sampleRate / 1000).toFixed(1)} kHz` : 'AN AUDIOVISUAL INSTRUMENT', RIGHT, .051 * H, { align: 'right', size: 10 });
+    draw.text(ctx, metaText(hasAudio), RIGHT, .051 * H, { align: 'right', size: 10 });
   }
 
   function drawMarkers(ctx, { markers, active, duration, time, markerSize }) {
@@ -125,8 +158,9 @@ export function createSuiteScene(stage, settings, variation) {
   function drawLabels(time, hasAudio, duration) {
     const palette = state.palette;
     const timeOptions = { forceHours: duration >= 3600 };
-    const elapsedText = formatTrackTime(hasAudio ? time : 0, timeOptions);
-    const remainingText = `−${formatTrackTime(hasAudio ? duration - time : 0, timeOptions)}`;
+    const clock = full ? shortTime : formatTrackTime;
+    const elapsedText = clock(hasAudio ? time : 0, timeOptions);
+    const remainingText = `−${clock(hasAudio ? duration - time : 0, timeOptions)}`;
     const progressText = hasAudio ? `${(clamp(time / duration) * 100).toFixed(1)}%` : '—';
     const markers = hasAudio ? settings.setlist || [] : [];
     let active = -1;
@@ -137,7 +171,8 @@ export function createSuiteScene(stage, settings, variation) {
     labelState = { time, duration, hasAudio, elapsedText, remainingText, markerCount: markers.length, activeMarker: active, markerSize };
     for (const layer of layers) {
       const key = `${settingsKey}|${layer.source ? layer.source.key(frameState)
-        : layer.name === 'chrome' ? sampleRate
+        : layer.name === 'chrome' ? metaText(hasAudio)
+        : layer.name === 'clocks' ? `${elapsedText}|${remainingText}`
         : layer.name === 'overviewHeader' ? progressText
         : layer.name === 'overviewFooter' ? `${elapsedText}|${remainingText}`
         : `${duration}|${markers.map(marker => marker.time).join(',')}|${active}|${markerSize}`}`;
@@ -150,6 +185,10 @@ export function createSuiteScene(stage, settings, variation) {
       ctx.globalAlpha = 1;
       if (layer.source) layer.source.draw(ctx, frameState);
       else if (layer.name === 'chrome') drawChrome(ctx, hasAudio);
+      else if (layer.name === 'clocks') {
+        draw.text(ctx, elapsedText, FULL.left, FULL.foot, { color: palette.text, size: 21 });
+        draw.text(ctx, remainingText, FULL.right, FULL.foot, { color: palette.text, size: 21, align: 'right' });
+      }
       else if (layer.name === 'overviewHeader') {
         if (overviewHeaderVisible) {
           draw.text(ctx, `${settings.sectionNumbers === false ? '' : `0${variation.overviewNumber}   `}TRACK OVERVIEW`, LEFT, .538 * H, { color: palette.text, size: 18 });
@@ -168,7 +207,7 @@ export function createSuiteScene(stage, settings, variation) {
     const next = resolvePalette(settings);
     if (next.key === state.palette.key) return;
     state.palette = next;
-    minimap.setColors({ color: next.overview, playedColor: next.played, playheadColor: next.overview });
+    minimap?.setColors({ color: next.overview, playedColor: next.played, playheadColor: next.overview });
   }
 
   function resize(w, h, pixelRatio = Math.max(1, window.devicePixelRatio || 1)) {
@@ -178,7 +217,7 @@ export function createSuiteScene(stage, settings, variation) {
     camera.top = 50 / aspect; camera.bottom = -50 / aspect; camera.updateProjectionMatrix();
     charts.position.set(-50, 50 / aspect, 0);
     charts.scale.set(100 / W, -100 / aspect / H, 1);
-    minimap.layout(aspect); minimap.setResolution(width, height, ratio);
+    minimap?.layout(aspect); minimap?.setResolution(width, height, ratio);
     resizeLabels();
   }
 
@@ -195,35 +234,35 @@ export function createSuiteScene(stage, settings, variation) {
     instance.paint(painter, frameState, env);
     painter.end();
     drawLabels(env.time, Boolean(A), duration);
-    minimap.update({ progress: duration ? clamp(lastTime / duration) : 0 });
+    placeLayers();
+    minimap?.update({ progress: duration ? clamp(lastTime / duration) : 0 });
     renderer.setScissorTest(false); renderer.setViewport(0, 0, width, height);
     renderer.setClearColor(BLACK, 1); renderer.clear(true, true, true);
-    renderer.setScissorTest(true);
-    renderer.setScissor(0, height * .25, width, height * .75);
+    if (!full) { renderer.setScissorTest(true); renderer.setScissor(0, height * .25, width, height * .75); }
     renderer.clearDepth(); renderer.render(scene, camera); renderer.setScissorTest(false);
   }
 
   function dispose() {
     disposed = true;
     instance.dispose?.();
-    minimap.dispose();
+    minimap?.dispose();
     painter.dispose();
     for (const layer of layers) { layer.mesh.geometry.dispose(); layer.material.dispose(); layer.texture?.dispose(); }
     renderer.dispose(); renderer.domElement.remove();
   }
 
   resize(stage.clientWidth || 1920, stage.clientHeight || 1080);
-  minimap.setPeaks(new Float32Array(1));
+  minimap?.setPeaks(new Float32Array(1));
   return {
     canvas: renderer.domElement, resize, render, dispose,
     // The variations read the whole-track model at the playback time, so there
     // is no scrolling history to feed or clear.
     setHistoryFrames() {}, resetHistory() {},
-    setOverview(peaks, rmsPeaks) { minimap.setPeaks(peaks, rmsPeaks); for (const layer of layers) layer.key = ''; },
+    setOverview(peaks, rmsPeaks) { minimap?.setPeaks(peaks, rmsPeaks); for (const layer of layers) layer.key = ''; },
     setSampleRate(value) { if (Number.isFinite(value) && value > 0) sampleRate = value; },
     getInfo: () => ({
       canvasWidth: renderer.domElement.width, canvasHeight: renderer.domElement.height, pixelRatio: ratio,
-      rectangles: RECTS, reservedTextFraction: .25, background: '#000000', lastTime,
+      rectangles: full ? FULL_RECTS : RECTS, reservedTextFraction: full ? 0 : .25, background: '#000000', lastTime,
       suite: variation.id, name: variation.name, hasAudio: !frameState.idle,
       colors: { text: state.palette.text, trace: state.palette.trace, guides: state.palette.guides, bands: [...state.palette.bands], overview: state.palette.overview, played: state.palette.played },
       drawCalls: renderer.info.render.calls, painter: painter.getInfo(),

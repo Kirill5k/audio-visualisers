@@ -1,3 +1,5 @@
+import { decodeAudio } from './parallel-decode.js';
+
 /**
  * Shared Web Audio playback + analyser for the visualisers.
  * Factory returns a stateful object (load / play / pause / frequency data).
@@ -139,7 +141,7 @@ export function createAudioPlayback({
       stopSource();
       paused = false;
       playbackOffset = 0;
-      buffer = await context.decodeAudioData(await file.arrayBuffer());
+      buffer = await decodeAudio(context, file);
       fileName = file.name || "";
       return buffer;
     },

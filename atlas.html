@@ -102,13 +102,34 @@
       <p id="zoomTimingStatus" class="hint" role="status" aria-live="polite">Enable sync to align all three windows to the track’s BPM.</p>
       <p class="hint">Cycle: 1/16 beat. Beat: 1 beat. Phrase: 16 beats (4 bars in 4/4). Set the first beat’s time to align the grid after an intro. Uses one constant BPM for the track.</p>
     </section>
+    <section class="section" data-for="seismic rings">
+      <div class="section-title">Tempo</div>
+      <label class="color-row" for="mixBpm"><span>BPM</span><input id="mixBpm" class="frequency-input" type="number" min="20" max="400" step="any" placeholder="Auto" aria-describedby="mixBpmStatus mixBpmHint"></label>
+      <p id="mixBpmStatus" class="hint" role="status" aria-live="polite">Detected from the audio, track by track.</p>
+      <p id="mixBpmHint" class="hint">Sets the length of a bar. A BPM entered here is used for the whole mix; leave it empty if your tracks have different tempos.</p>
+    </section>
+    <section class="section" data-for="seismic">
+      <div class="section-title">Waveform</div>
+      <div class="control"><label class="control-head" for="seismicSize"><span>Waveform size</span><span id="seismicSizeValue" class="value">54 px</span></label><input id="seismicSize" type="range" min="28" max="140" step="1" value="54" data-suffix=" px"></div>
+      <div class="control"><label class="control-head" for="seismicThickness"><span>Line thickness</span><span id="seismicThicknessValue" class="value">2.5 px</span></label><input id="seismicThickness" type="range" min="0.5" max="6" step="0.1" value="2.5" data-suffix=" px"></div>
+      <div class="control"><label class="control-head" for="seismicGlow"><span>Glow</span><span id="seismicGlowValue" class="value">0.3</span></label><input id="seismicGlow" type="range" min="0" max="1" step="0.01" value="0.3"></div>
+      <div class="control"><label class="control-head" for="seismicDot"><span>Dot size</span><span id="seismicDotValue" class="value">7 px</span></label><input id="seismicDot" type="range" min="0" max="20" step="0.5" value="7" data-suffix=" px"></div>
+      <button id="resetSeismicBtn" class="action glass" type="button">Reset waveform defaults</button>
+      <p class="hint">Smaller waveforms put more lines on a page. Each track is spread over as many lines as fit, so its page is always full.</p>
+      <p class="hint">Pages follow the setlist below. Without one, each page covers up to 10 minutes.</p>
+    </section>
+    <section class="section" data-for="rings">
+      <div class="section-title">Rings</div>
+      <div class="control"><label class="control-head" for="ringSize"><span>Ring size</span><span id="ringSizeValue" class="value">100%</span></label><input id="ringSize" type="range" min="40" max="110" step="1" value="100" data-suffix="%"></div>
+      <p class="hint">Paste a setlist below to list the tracks and give each its own colour. Without one, the rings stand alone in the centre.</p>
+    </section>
     <section class="section">
       <div class="section-title">Appearance</div>
       <div class="control"><label class="control-head" for="gridOpacity"><span>Guide opacity</span><span id="gridOpacityValue" class="value">0.24</span></label><input id="gridOpacity" type="range" min="0" max="0.5" step="0.01" value="0.24"></div>
       <label class="toggle-row" for="labels"><span>Show labels</span><input id="labels" type="checkbox" checked></label>
-      <label class="toggle-row" for="headers"><span>Show headers</span><input id="headers" type="checkbox" checked></label>
+      <label class="toggle-row" for="headers" data-for="pulse phosphor logic star orbit density zoom exchange"><span>Show headers</span><input id="headers" type="checkbox" checked></label>
       <label class="toggle-row" for="zoomOverviewHeader" data-for="zoom"><span>Show track overview header</span><input id="zoomOverviewHeader" type="checkbox" checked></label>
-      <label class="toggle-row" for="sectionNumbers"><span>Show section numbers (01, 02, 03)</span><input id="sectionNumbers" type="checkbox" checked></label>
+      <label class="toggle-row" for="sectionNumbers" data-for="pulse phosphor logic star orbit density zoom exchange"><span>Show section numbers (01, 02, 03)</span><input id="sectionNumbers" type="checkbox" checked></label>
       <label class="color-row" for="colorPreset"><span>Colour preset</span><select id="colorPreset"><option value="atlas">Atlas</option><option value="cardiogram">Cardiogram</option><option value="ocean">Ocean</option><option value="ember">Ember</option><option value="orchid">Orchid</option><option value="custom" disabled>Custom</option></select></label>
       <label class="color-row" for="colorLow"><span>Low band · accent</span><input id="colorLow" type="color" value="#68c8bd"></label>
       <label class="color-row" for="colorMid"><span>Mid band · second accent</span><input id="colorMid" type="color" value="#e3ad73"></label>
@@ -128,12 +149,12 @@
       <textarea id="setlistInput" rows="5" spellcheck="false" aria-describedby="setlistHint setlistStatus" placeholder="00:00 Opening track&#10;04:32 Next track"></textarea>
       <p id="setlistHint" class="hint">One track per line: MM:SS or HH:MM:SS, then the title. Markers belong to this audio file.</p>
       <p id="setlistStatus" class="hint" role="status" aria-live="polite">Paste a setlist to mark track starts.</p>
-      <div class="control"><label class="control-head" for="markerSize"><span>Marker size</span><span id="markerSizeValue" class="value">10 px</span></label><input id="markerSize" type="range" min="4" max="24" step="1" value="10" data-suffix=" px"></div>
+      <div class="control" data-for="pulse phosphor logic star orbit density zoom exchange seismic"><label class="control-head" for="markerSize"><span>Marker size</span><span id="markerSizeValue" class="value">10 px</span></label><input id="markerSize" type="range" min="4" max="24" step="1" value="10" data-suffix=" px"></div>
     </section>
     <section class="section quality-details">
       <div class="section-title">Composition &amp; export</div>
-      <p>16:9 · 1920 × 1080 · 60 fps<br>Bottom 25% left clear for your titles.<br>Clean view hides the playback controls.</p>
-      <p class="hint">Space · play/pause<br>R · replay &nbsp; M · mute &nbsp; H · clean view<br>1–8 · variation &nbsp; Esc · show settings</p>
+      <p>16:9 · 1920 × 1080 · 60 fps<br><span id="compositionText">Bottom 25% left clear for your titles.</span><br>Clean view hides the playback controls.</p>
+      <p class="hint">Space · play/pause<br>R · replay &nbsp; M · mute &nbsp; H · clean view<br>1–9, 0 · variation &nbsp; Esc · show settings</p>
     </section>
   </aside>
   <nav id="actions" aria-label="Playback and export">

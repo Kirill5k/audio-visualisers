@@ -3,9 +3,15 @@
 // are redrawn only when what they show changes, never per frame for curves.
 import { clamp } from './suite-dsp.js';
 import { rgb } from './suite-painter.js';
+import { formatTrackTime } from '../atlas/signal-atlas-setlist.js';
 
 export const W = 1920, H = 1080, LEFT = .06 * W, RIGHT = .94 * W;
 export const HEADER_Y = .106 * H, AXIS_Y = 506;
+/** Track time without a leading zero on the hours: 1:02:45. */
+export const shortTime = (seconds, options) => formatTrackTime(seconds, options).replace(/^0(?=\d:\d\d:)/, '');
+/** Margins of the variations that fill the frame instead of leaving its last
+ * quarter clear: the header's text and rule, and the last baseline. */
+export const FULL = Object.freeze({ left: 80, right: 1840, header: 56, rule: 79, foot: 1022 });
 const FONT = '"Inter", sans-serif';
 const DEFAULTS = { colorLow: '#68c8bd', colorMid: '#e3ad73', colorHigh: '#aaa3d7', colorText: '#eee9df', colorGuides: '#8f999a' };
 const colorSetting = (settings, key, fallback = DEFAULTS[key]) => /^#[\da-f]{6}$/i.test(settings[key]) ? settings[key] : fallback;
@@ -120,5 +126,50 @@ export function createDraw(settings, state) {
     });
   }
 
-  return { text, stroke, rule, ring, curve, box, header, timeAxis, tiles, get labels() { return labels(); }, get palette() { return state.palette; } };
+  let ruler = null;
+  /** Width of a label. */
+  function measure(label, { size = 13, weight = 500 } = {}) {
+    ruler ||= document.createElement('canvas').getContext('2d');
+    ruler.font = `${weight} ${size}px ${FONT}`;
+    return ruler.measureText(label).width;
+  }
+
+  /** A title in a column `room` wide, moved left by `offset` (see titleScroll)
+   * with the next copy `gap` behind it. It fades out where it is cut off. The
+   * canvas must hold nothing else at that height. */
+  function runningTitle(ctx, label, x, y, room, { offset, gap }, { size = 13, ...options } = {}) {
+    text(ctx, label, x - offset, y, { size, ...options });
+    if (!gap || !labels()) return;
+    const width = measure(label, { size, ...options }), top = y - size * 1.3, height = size * 1.8, fade = size * 1.6;
+    text(ctx, label, x - offset + width + gap, y, { size, ...options });
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillRect(x - width - gap, top, width + gap, height);
+    ctx.fillRect(x + room, top, width * 2 + gap, height);
+    const edge = (from, to, strength) => {
+      if (!(strength > 0)) return;
+      const shade = ctx.createLinearGradient(from, 0, to, 0);
+      shade.addColorStop(0, `rgba(0,0,0,${strength})`); shade.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = shade;
+      ctx.fillRect(Math.min(from, to), top, Math.abs(to - from), height);
+    };
+    // Resting at its start, the title's first letters are not cut off.
+    edge(x, x + fade, clamp(Math.min(offset, width + gap - offset) / fade));
+    edge(x + room, x + room - fade, 1);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  /** Shortens a title with an ellipsis where it is wider than its column. */
+  function fit(ctx, label, width, { size = 13, weight = 500 } = {}) {
+    ctx.font = `${weight} ${size}px ${FONT}`;
+    if (ctx.measureText(label).width <= width) return label;
+    const letters = Array.from(label);
+    let low = 0, high = letters.length - 1;
+    while (low < high) {
+      const middle = (low + high + 1) >> 1;
+      if (ctx.measureText(`${letters.slice(0, middle).join('').trimEnd()}…`).width <= width) low = middle; else high = middle - 1;
+    }
+    return `${letters.slice(0, low).join('').trimEnd()}…`;
+  }
+
+  return { text, stroke, rule, ring, curve, box, header, timeAxis, tiles, fit, measure, runningTitle, get labels() { return labels(); }, get palette() { return state.palette; } };
 }
