@@ -13,7 +13,7 @@ body.atlas-suite {
 .atlas-suite #resetColorsBtn, .atlas-suite #resetScopeBtn { width: 100%; margin-top: 5px; }
 .atlas-suite #resetTraceBtn, .atlas-suite #resetSeismicBtn { width: 100%; }
 .atlas-suite #resetSeismicBtn { margin-top: 10px; }
-.atlas-suite #scopeGainRow.inactive { opacity: .45; }
+.atlas-suite #scopeGainRow.inactive, .atlas-suite #seismicBarsRow.inactive { opacity: .45; }
 .atlas-suite .setlist-section .section-title { display: block; margin-bottom: 9px; }
 .atlas-suite #setlistInput { width: 100%; min-height: 100px; resize: vertical; padding: 9px; border: 1px solid var(--edge); border-radius: 5px; background: var(--atlas-black); color: var(--ink); font: 11px/1.6 "Inter", sans-serif; }
 .atlas-suite #setlistInput::placeholder { color: color-mix(in srgb, var(--atlas-silver) 65%, transparent); }

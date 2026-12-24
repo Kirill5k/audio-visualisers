@@ -111,11 +111,14 @@
     <section class="section" data-for="seismic">
       <div class="section-title">Waveform</div>
       <div class="control"><label class="control-head" for="seismicSize"><span>Waveform size</span><span id="seismicSizeValue" class="value">54 px</span></label><input id="seismicSize" type="range" min="28" max="140" step="1" value="54" data-suffix=" px"></div>
+      <label class="toggle-row" for="seismicFixed"><span>Fixed line length</span><input id="seismicFixed" type="checkbox" aria-describedby="seismicFixedHint"></label>
+      <div id="seismicBarsRow" class="control"><label class="control-head" for="seismicBars"><span>Bars per line</span><span id="seismicBarsValue" class="value">16</span></label><input id="seismicBars" type="range" min="4" max="64" step="4" value="16" disabled></div>
       <div class="control"><label class="control-head" for="seismicThickness"><span>Line thickness</span><span id="seismicThicknessValue" class="value">2.5 px</span></label><input id="seismicThickness" type="range" min="0.5" max="6" step="0.1" value="2.5" data-suffix=" px"></div>
       <div class="control"><label class="control-head" for="seismicGlow"><span>Glow</span><span id="seismicGlowValue" class="value">0.3</span></label><input id="seismicGlow" type="range" min="0" max="1" step="0.01" value="0.3"></div>
       <div class="control"><label class="control-head" for="seismicDot"><span>Dot size</span><span id="seismicDotValue" class="value">7 px</span></label><input id="seismicDot" type="range" min="0" max="20" step="0.5" value="7" data-suffix=" px"></div>
       <button id="resetSeismicBtn" class="action glass" type="button">Reset waveform defaults</button>
-      <p class="hint">Smaller waveforms put more lines on a page. Each track is spread over as many lines as fit, so its page is always full.</p>
+      <p id="seismicFixedHint" class="hint">With a fixed line length, every line holds the same number of bars. A track with more lines than fit continues on another page. Otherwise each track is spread over as many lines as fit, so its page is always full.</p>
+      <p class="hint">Smaller waveforms put more lines on a page.</p>
       <p class="hint">Pages follow the setlist below. Without one, each page covers up to 10 minutes.</p>
     </section>
     <section class="section" data-for="rings">

@@ -307,11 +307,20 @@ window.atlas = await createSpectralPlayer({
       if (valid) { settings.mixBpm = empty ? null : input.valueAsNumber; player.invalidate(); }
       syncTempo();
     });
+    function syncLineControls() {
+      $('seismicBars').disabled = player.locked || !settings.seismicFixed;
+      $('seismicBarsRow').classList.toggle('inactive', !settings.seismicFixed);
+    }
+
+    bind('seismicFixed', 'change', syncLineControls);
     bind('resetSeismicBtn', 'click', () => {
       if (player.locked) return;
       for (const [key, value] of Object.entries(SEISMIC_DEFAULTS)) {
-        settings[key] = value; $(key).value = String(value); $(key + 'Value').textContent = value + ($(key).dataset.suffix || '');
+        settings[key] = value;
+        if (typeof value === 'boolean') $(key).checked = value;
+        else { $(key).value = String(value); $(key + 'Value').textContent = value + ($(key).dataset.suffix || ''); }
       }
+      syncLineControls();
       player.invalidate();
     });
 
@@ -362,8 +371,8 @@ window.atlas = await createSpectralPlayer({
     });
 
     return {
-      initialize() { updateVariationControls(); syncScopeControls(); syncZoomControls(); syncTempo(); },
-      onButtonsUpdated() { syncScopeControls(); syncZoomControls(); syncTempo(); },
+      initialize() { updateVariationControls(); syncScopeControls(); syncZoomControls(); syncTempo(); syncLineControls(); },
+      onButtonsUpdated() { syncScopeControls(); syncZoomControls(); syncTempo(); syncLineControls(); },
       onRender: syncTempo,
       onTrackLoaded({ replacingTrack }) { syncAnalysisControls(); updateSetlist({ clear: replacingTrack }); },
       onAnalysisChanged: syncAnalysisControls,

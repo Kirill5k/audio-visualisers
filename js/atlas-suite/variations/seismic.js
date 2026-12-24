@@ -2,7 +2,7 @@
 // into lines that the playing moment writes one after another.
 import { clamp } from '../suite-dsp.js';
 import { once } from '../suite-model.js';
-import { SEISMIC_DEFAULTS, pagesOf, startedAt, titleScroll, ruling, lineLevels, levelAt, mixProfile } from '../mix-model.js';
+import { SEISMIC_DEFAULTS, pagesOf, startedAt, titleScroll, ruling, fixedPages, lineLevels, levelAt, mixProfile } from '../mix-model.js';
 import { FULL, shortTime } from '../suite-draw.js';
 
 const X = 176, WIDTH = FULL.right - X, TITLE_Y = 130, TITLE = { size: 31, room: 1490 };
@@ -28,28 +28,31 @@ export default {
     const look = () => ({
       size: number(settings, 'seismicSize', 28, 140), thickness: number(settings, 'seismicThickness', .5, 6),
       glow: number(settings, 'seismicGlow', 0, 1), dot: number(settings, 'seismicDot', 0, 20),
+      fixed: settings.seismicFixed === true ? Math.round(number(settings, 'seismicBars', 1, 64)) : null,
     });
 
     function update({ A, time }) {
       const shape = look();
       if (!A) return info = { idle: true, ...shape };
-      const mix = pagesOf(A, settings.setlist, settings.mixBpm), current = mix.pages[startedAt(mix.pages, time)], since = time - current.start;
+      const mix = pagesOf(A, settings.setlist, settings.mixBpm), pages = shape.fixed ? fixedPages(A, mix, PAGE.height, shape.size, shape.fixed) : mix.pages;
+      const current = pages[startedAt(pages, time)], since = time - current.start;
       // For a moment after a page ends it is still on screen, complete.
       const leaving = current.index > 0 && since < LIFT;
-      const page = leaving ? mix.pages[current.index - 1] : current, until = leaving ? page.end : time;
-      const rows = ruling(page, PAGE.height, shape.size), length = page.end - page.start;
-      const row = leaving ? rows.rows : Math.min(rows.rows - 1, Math.floor((until - page.start) / rows.span + 1e-9));
+      const page = leaving ? pages[current.index - 1] : current, until = leaving ? page.end : time;
+      const { rows: count, bars, span, pitch, most = count } = shape.fixed ? page : ruling(page, PAGE.height, shape.size), length = page.end - page.start;
+      const row = leaving ? count : Math.min(count - 1, Math.floor((until - page.start) / span + 1e-9));
       const move = leaving ? smooth(since / LIFT) : current.index > 0 ? smooth((since - LIFT) / SETTLE) : 1;
       const chapter = mix.chapters[page.chapter];
       const s = {
-        A, time, mix, page, chapter, until, row, leaving, ...rows, ...shape, columns: Math.min(COLUMNS, Math.max(2, Math.floor(rows.span * A.levelRate))),
-        top: PAGE.top + (PAGE.height - rows.rows * rows.pitch) / 2,
+        A, time, mix, pages, page, chapter, until, row, leaving, rows: count, bars, span, pitch, ...shape, columns: Math.min(COLUMNS, Math.max(2, Math.floor(span * A.levelRate))),
+        // Fixed lines begin at one height on every page, however many it holds.
+        top: PAGE.top + (PAGE.height - most * pitch) / 2,
         alpha: leaving ? 1 - move : move, dy: leaving ? -26 * move : 22 * (1 - move),
         left: Math.max(0, Math.ceil(chapter.end - until - 1e-6)),
         scroll: titleScroll(until - chapter.start, d.measure(chapter.title, TITLE), TITLE.room),
       };
-      info = { page: page.index, pages: mix.pages.length, track: chapter.number, tracks: mix.tracks, title: chapter.title, bpm: 60 / page.beat, timed: page.timed,
-        rows: s.rows, row, barsPerLine: s.bars, lineSeconds: s.span, leaving, pageSeconds: length, waveformSize: s.size,
+      info = { page: page.index, pages: pages.length, track: chapter.number, tracks: mix.tracks, title: chapter.title, bpm: 60 / page.beat, timed: page.timed,
+        rows: s.rows, row, barsPerLine: s.bars, fixed: Boolean(s.fixed), pitch, lineSeconds: s.span, leaving, pageSeconds: length, waveformSize: s.size,
         titleOffset: s.scroll.offset, titleScrolls: s.scroll.gap > 0 };
       return s;
     }
@@ -57,7 +60,7 @@ export default {
     const meta = s => {
       const line = s.page.timed ? `ONE LINE = ${s.bars} ${s.bars === 1 ? 'BAR' : 'BARS'}` : `ONE LINE = ${Math.round(s.span)} S`;
       const place = s.mix.titled ? s.chapter.number ? `TRACK ${s.chapter.number} OF ${s.mix.tracks}` : 'INTRO'
-        : s.mix.pages.length > 1 ? `PAGE ${s.page.index + 1} OF ${s.mix.pages.length}` : '';
+        : s.pages.length > 1 ? `PAGE ${s.page.index + 1} OF ${s.pages.length}` : '';
       return place ? `${place}  ·  ${line}` : line;
     };
     /** Where the traces of a line stand; the three together sit mid-line. */
@@ -96,11 +99,11 @@ export default {
     }
 
     const place = s => s.idle ? null : { dy: s.dy, alpha: s.alpha };
-    const pageKey = s => `${s.mix.key}|${s.page.index}`;
+    const pageKey = s => `${s.mix.key}|${s.page.start}|${s.page.end}`;
     const layers = [
       {
         name: 'record', rect: [FULL.left - 4, 84, FULL.right - FULL.left + 12, 872], order: 'under', place,
-        key: s => s.idle ? 'idle' : `${pageKey(s)}|${s.row}|${s.size}|${s.thickness}|${s.glow}`, draw: drawRecord,
+        key: s => s.idle ? 'idle' : `${pageKey(s)}|${s.row}|${s.rows}|${s.bars}|${s.pitch}|${s.size}|${s.thickness}|${s.glow}`, draw: drawRecord,
       },
       {
         name: 'title', rect: [FULL.left - 4, TITLE_Y - 32, 1600, 44], order: 'under', place,

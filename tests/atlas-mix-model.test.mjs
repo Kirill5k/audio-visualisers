@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  chaptersOf, estimateBeat, pagesOf, startedAt, ruling, lineLevels, levelAt, mixProfile, createBeatClock, windRings, colourMixes,
+  chaptersOf, estimateBeat, pagesOf, startedAt, ruling, fixedPages, lineLevels, levelAt, mixProfile, createBeatClock, windRings, colourMixes,
   SEISMIC_DEFAULTS, ANGLES, titleScroll,
 } from '../js/atlas-suite/mix-model.js';
 import { analyseSuite, packLevels, LEVEL_RATE } from '../js/atlas-suite/suite-analysis-core.js';
@@ -85,6 +85,38 @@ test('a page always holds its whole track in whole bars, at every waveform size'
   }
   const at = size => ruling({ start: 0, end: 360, beat: .48 }, 772, size).rows;
   assert.ok(at(30) > at(SEISMIC_DEFAULTS.seismicSize) && at(SEISMIC_DEFAULTS.seismicSize) > at(120), 'smaller waveforms give more lines');
+});
+
+test('fixed lines hold the same number of bars on every page, and only a track’s last line may be cut short', () => {
+  const tracks = [{ seconds: 212, bpm: 124 }, { seconds: 431, bpm: 126.5 }, { seconds: 1390, bpm: 122 }, { seconds: 20, bpm: 128 }, { seconds: 300, bpm: 128 }];
+  const A = mix(tracks), read = pagesOf(A, setlist(tracks));
+  for (const bars of [4, 16, 32, 64]) for (const size of [28, 54, 140]) {
+    const pages = fixedPages(A, read, 772, size, bars), fit = Math.floor(772 / size);
+    assert.equal(pages[0].start, 0);
+    assert.equal(pages.at(-1).end, A.duration);
+    assert.equal(new Set(pages.map(page => page.pitch)).size, 1, 'one pitch for the whole mix');
+    assert.ok(pages[0].pitch >= size - .001 && pages[0].most * pages[0].pitch <= 772.001);
+    pages.forEach((page, i) => {
+      assert.equal(page.index, i);
+      if (i) close(page.start, pages[i - 1].end, 1e-9, 'pages meet');
+      assert.equal(page.bars, bars);
+      close(page.span, bars * 4 * page.beat, 1e-9, 'line length');
+      assert.ok(page.rows >= 1 && page.rows <= fit);
+      const lines = (page.end - page.start) / page.span;
+      assert.ok(lines > page.rows - 1 && lines <= page.rows + .021);
+      const chapter = read.chapters[page.chapter];
+      if (page.end !== chapter.end) close(lines, page.rows, 1e-6, 'cut at a line’s end');
+      assert.ok(page.start >= chapter.start - 1e-9 && page.end <= chapter.end + 1e-9, 'a page belongs to one track');
+    });
+    assert.deepEqual([...new Set(pages.map(page => page.chapter))], read.chapters.map(chapter => chapter.index));
+  }
+  // An ordinary track stays on one page; pages of a longer one are about as full as each other.
+  const usual = fixedPages(A, read, 772, 54, 16);
+  assert.equal(usual.filter(page => page.chapter === 0).length, 1);
+  const dense = fixedPages(A, read, 772, 54, 8).filter(page => page.chapter === 1);
+  assert.ok(dense.length === 3 || dense.length === 2);
+  assert.ok(Math.max(...dense.map(page => page.rows)) - Math.min(...dense.map(page => page.rows)) <= dense.length);
+  assert.equal(fixedPages(A, read, 772, 54, 16), fixedPages(A, read, 772, 54, 16), 'worked out once');
 });
 
 test('a line being written only ever gains columns, which never change afterwards', () => {

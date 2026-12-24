@@ -239,22 +239,24 @@ export function createPainter(capacity = 1 << 17) {
       }
     },
     /** Strokes points `from` … `to − 1` of parallel coordinate arrays. Gentle
-     * corners are mitred; sharp ones are split and bevelled. */
-    polyline(xs, ys, from, to, width, color, alpha = 1) {
+     * corners are mitred; sharp ones are split and bevelled. `fades` and `widths`
+     * hold a share of the opacity and of the width for each point. */
+    polyline(xs, ys, from, to, width, color, alpha = 1, fades = null, widths = null) {
       if (to - from < 2) return;
-      hairline(width, alpha);
-      ink(color, lineAlpha);
-      const h = lineWidth / 2;
+      let h = 0, at = from;                 // half the width at the point being drawn
+      const pen = () => { hairline(widths ? width * widths[at] : width, fades ? alpha * fades[at] : alpha); ink(color, lineAlpha); h = lineWidth / 2; };
+      pen();
       let px = xs[from], py = ys[from], dx0 = 0, dy0 = 0, started = false, a = -1, b = -1;
       for (let i = from + 1; i <= to; i++) {
         let dx1 = 0, dy1 = 0, continues = false;
         if (i < to) {
           dx1 = xs[i] - px; dy1 = ys[i] - py;
-          const length = Math.hypot(dx1, dy1);
+          const length = Math.sqrt(dx1 * dx1 + dy1 * dy1);     // much faster than hypot
           if (length < 1e-4) continue;
           dx1 /= length; dy1 /= length; continues = true;
         }
         if (!room(6, 3)) return;
+        if (fades || widths) pen();
         if (started && continues) {
           const dot = dx0 * dx1 + dy0 * dy1;
           if (dot > .1) {
@@ -275,7 +277,7 @@ export function createPainter(capacity = 1 << 17) {
           const p = vertex(px - dy0 * h, py + dx0 * h), q = vertex(px + dy0 * h, py - dx0 * h);
           triangle(a, b, q); triangle(a, q, p);
         }
-        if (continues) { dx0 = dx1; dy0 = dy1; started = true; px = xs[i]; py = ys[i]; }
+        if (continues) { dx0 = dx1; dy0 = dy1; started = true; px = xs[i]; py = ys[i]; at = i; }
       }
     },
     /** Fills between a curve and the horizontal line `base`. */

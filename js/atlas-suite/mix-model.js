@@ -4,7 +4,7 @@
 // seeking and export agree. Pure: no DOM, so Node can test it.
 import { clamp } from './suite-dsp.js';
 
-export const SEISMIC_DEFAULTS = Object.freeze({ seismicSize: 54, seismicThickness: 2.5, seismicGlow: .3, seismicDot: 7 });
+export const SEISMIC_DEFAULTS = Object.freeze({ seismicSize: 54, seismicThickness: 2.5, seismicGlow: .3, seismicDot: 7, seismicFixed: false, seismicBars: 16 });
 export const RINGS_DEFAULTS = Object.freeze({ ringSize: 100 });
 export const BPM_RANGE = Object.freeze({ min: 20, max: 400 });
 
@@ -176,6 +176,36 @@ export function ruling(page, height, size) {
   return { rows, bars: perLine, span: perLine * bar, pitch: Math.min(height / rows, size * 1.7) };
 }
 
+/** The same for lines that all hold `bars` bars. A track with more lines than fit
+ * at the waveform size is shared evenly between pages, cut only at line ends.
+ * Lines keep one pitch through the whole mix, set by its fullest page. */
+export function fixedPages(A, mix, height, size, bars) {
+  const kept = A.store.get('fixed'), key = `${mix.key}|${height}|${size}|${bars}`;
+  if (kept?.key === key) return kept.pages;
+  const fit = Math.max(1, Math.floor(height / size)), pages = [];
+  for (const chapter of mix.chapters) {
+    const parts = mix.pages.filter(page => page.chapter === chapter.index);
+    let start = chapter.start;
+    for (const part of parts) {
+      const { beat, timed } = part, span = beat * 4 * bars, linesTo = end => Math.max(1, Math.ceil((end - start) / span - .02));
+      // A long track changes tempo between its parts; it does so at a line's end.
+      let lines = Math.max(1, Math.round((part.end - start) / span)), end = start + lines * span;
+      if (part === parts.at(-1) || end > chapter.end - span * .02) { end = chapter.end; lines = linesTo(end); }
+      const share = Math.ceil(lines / Math.ceil(lines / fit));
+      for (let first = 0; first < lines; first += share) {
+        const rows = Math.min(share, lines - first);
+        pages.push({ index: pages.length, chapter: chapter.index, start: start + first * span, end: first + rows === lines ? end : start + (first + rows) * span, beat, timed, rows, bars, span });
+      }
+      if (end === chapter.end) break;
+      start = end;
+    }
+  }
+  const most = Math.max(...pages.map(page => page.rows)), pitch = Math.min(height / most, size * 1.7);
+  for (const page of pages) { page.pitch = pitch; page.most = most; }
+  A.store.set('fixed', { key, pages });
+  return pages;
+}
+
 /** The columns of one line that are complete by `until`: the highest level of
  * each band in every column, written to `out[band]`. Column edges are fixed to
  * the line's start, so a line never shimmers while it is being drawn. */
@@ -230,7 +260,8 @@ export function createBeatClock(pages) {
 
 /** The whole mix wound into rings. The pen turns once every sixteen beats; a
  * longer mix puts more turns into each ring rather than drawing thinner ones.
- * Radii run from 0 to 1; louder passages grow wider rings. */
+ * Radii run from 0 to 1; louder passages grow wider rings. `outline` is a ring's
+ * shape at the edges between its angles, closed. */
 export function windRings(A, mix) {
   const kept = A.store.get('rings');
   if (kept?.key === mix.key) return kept;
@@ -269,7 +300,7 @@ export function windRings(A, mix) {
     const inner = radius;
     radius += ring.width / widths;
     return {
-      shape: ring.shape, inner, outer: radius, loud: ring.loud / loudest, chapter: ring.chapter,
+      shape: ring.shape, outline: Float32Array.from({ length: ANGLES + 1 }, (_, i) => (ring.shape[i % ANGLES] + ring.shape[(i + 1) % ANGLES]) / 2), inner, outer: radius, loud: ring.loud / loudest, chapter: ring.chapter,
       first: i > 0 && rings[i - 1].chapter !== ring.chapter, mix: mixes[mix.titled ? ring.chapter : i],
     };
   });
