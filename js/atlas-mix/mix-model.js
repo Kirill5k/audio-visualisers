@@ -1,11 +1,12 @@
-// How Seismic and Rings read a whole mix: the tracks its setlist describes, the
-// tempo inside each one, the lines a track is written on and the turns the mix
-// winds into. Everything follows from the analysis and the setlist, so preview,
-// seeking and export agree. Pure: no DOM, so Node can test it.
-import { clamp } from './suite-dsp.js';
+// How the Atlas Mix visualisers read a whole mix: the tracks its setlist describes,
+// the tempo inside each one, the lines Seismic writes a track on and the turns
+// Rings winds the mix into. Everything follows from the analysis and the setlist,
+// so preview, seeking and export agree. Pure: no DOM, so Node can test it.
+import { clamp } from '../atlas-suite/suite-dsp.js';
 
 export const SEISMIC_DEFAULTS = Object.freeze({ seismicSize: 54, seismicThickness: 2.5, seismicGlow: .3, seismicDot: 7, seismicFixed: false, seismicBars: 16 });
 export const RINGS_DEFAULTS = Object.freeze({ ringSize: 100 });
+export const SHELL_DEFAULTS = Object.freeze({ shellNumbers: true });
 export const BPM_RANGE = Object.freeze({ min: 20, max: 400 });
 
 const BANDS = 3;
@@ -15,7 +16,7 @@ const BEATS_PER_TURN = 16, STEER_BEATS = 8;
 export const ANGLES = 192;                // points per ring
 const RINGS = 117;                        // about how many a finished disc holds
 
-const smooth = value => { const t = clamp(value); return t * t * (3 - 2 * t); };
+export const smooth = value => { const t = clamp(value); return t * t * (3 - 2 * t); };
 
 /** Level (0–1) of one pulse band at a time: 0 low, 1 mid, 2 high. */
 export function levelAt(A, band, time) {
@@ -114,7 +115,11 @@ function kickPhase(kicks, beat, first) {
  * that was entered by hand replaces the tempo of every page. */
 export function pagesOf(A, setlist, bpm = null) {
   bpm = Number.isFinite(bpm) ? clamp(bpm, BPM_RANGE.min, BPM_RANGE.max) : null;
-  const chapters = chaptersOf(setlist, A.duration), key = `${A.duration}|${bpm ?? 'auto'}|${chapters.map(chapter => `${chapter.start}\u0001${chapter.title}`).join('\u0002')}`;
+  const chapters = chaptersOf(setlist, A.duration);
+  // `shape` leaves the titles out: typing one changes no bar, so nothing that is
+  // only counted in bars has to be worked out again.
+  const shape = `${A.duration}|${bpm ?? 'auto'}|${chapters.map(chapter => `${chapter.number}:${chapter.start}`).join(',')}`;
+  const key = `${shape}|${chapters.map(chapter => chapter.title).join('\u0001')}`;
   const kept = A.store.get('mix');
   if (kept?.key === key) return kept;
   const pages = [];
@@ -134,7 +139,7 @@ export function pagesOf(A, setlist, bpm = null) {
     page.beat = (source || page).tempo.beat;
     page.phase = source === page || !source ? page.tempo.phase : page.start;
   }
-  const mix = { key, bpm, chapters, pages, titled: chapters.some(chapter => chapter.number > 0), tracks: chapters.at(-1).number };
+  const mix = { key, shape, bpm, chapters, pages, titled: chapters.some(chapter => chapter.number > 0), tracks: chapters.at(-1).number };
   A.store.set('mix', mix);
   return mix;
 }
@@ -180,7 +185,7 @@ export function ruling(page, height, size) {
  * at the waveform size is shared evenly between pages, cut only at line ends.
  * Lines keep one pitch through the whole mix, set by its fullest page. */
 export function fixedPages(A, mix, height, size, bars) {
-  const kept = A.store.get('fixed'), key = `${mix.key}|${height}|${size}|${bars}`;
+  const kept = A.store.get('fixed'), key = `${mix.shape}|${height}|${size}|${bars}`;
   if (kept?.key === key) return kept.pages;
   const fit = Math.max(1, Math.floor(height / size)), pages = [];
   for (const chapter of mix.chapters) {
@@ -264,7 +269,7 @@ export function createBeatClock(pages) {
  * shape at the edges between its angles, closed. */
 export function windRings(A, mix) {
   const kept = A.store.get('rings');
-  if (kept?.key === mix.key) return kept;
+  if (kept?.key === mix.shape) return kept;
   const beats = createBeatClock(mix.pages), turns = Math.max(1e-6, beats(A.duration) / BEATS_PER_TURN);
   const per = Math.max(1, Math.round(turns / RINGS)), count = Math.max(1, Math.ceil(turns / per - 1e-6));
   const rings = Array.from({ length: count }, () => ({ shape: new Float32Array(ANGLES), hits: new Uint16Array(ANGLES), sums: [0, 0, 0], samples: 0, time: 0 }));
@@ -304,7 +309,7 @@ export function windRings(A, mix) {
       first: i > 0 && rings[i - 1].chapter !== ring.chapter, mix: mixes[mix.titled ? ring.chapter : i],
     };
   });
-  const result = { key: mix.key, per, count, turns, beats, rings: wound, chapterMixes: mix.titled ? mixes : null };
+  const result = { key: mix.shape, per, count, turns, beats, rings: wound, chapterMixes: mix.titled ? mixes : null };
   A.store.set('rings', result);
   return result;
 }

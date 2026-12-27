@@ -6,11 +6,12 @@ import { createSuiteModel } from './suite-model.js';
 const PLAYER_FPS = 60;
 const abortError = () => new DOMException('Audio analysis was replaced or reset', 'AbortError');
 
-/** Whole-track features for the Logic, Star, Orbit, Density, Zoom, Exchange,
- * Seismic and Rings variations, computed once, on several cores. Their scenes
- * read `model` at the playback time instead of a scrolling history, so the rows
- * handed to the player only carry the clock. The decoded buffer stays on the main thread for
- * playback and for everything measured from raw samples while drawing. */
+/** Whole-track features for the Logic, Star, Orbit, Density, Zoom and Exchange
+ * variations of Atlas and all of Atlas Mix, computed once, on several cores.
+ * Their scenes read `model` at the playback time instead of a scrolling history,
+ * so the rows handed to the player only carry the clock. The decoded buffer stays
+ * on the main thread for playback and for everything measured from raw samples
+ * while drawing. */
 export function createSuiteAnalysis() {
   let job = null, epoch = 0;
   let audioBuffer = null, channels = null, summary = null, model = null;

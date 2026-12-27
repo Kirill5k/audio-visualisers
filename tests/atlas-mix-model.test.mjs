@@ -3,7 +3,7 @@ import test from 'node:test';
 import {
   chaptersOf, estimateBeat, pagesOf, startedAt, ruling, fixedPages, lineLevels, levelAt, mixProfile, createBeatClock, windRings, colourMixes,
   SEISMIC_DEFAULTS, ANGLES, titleScroll,
-} from '../js/atlas-suite/mix-model.js';
+} from '../js/atlas-mix/mix-model.js';
 import { analyseSuite, packLevels, LEVEL_RATE } from '../js/atlas-suite/suite-analysis-core.js';
 
 const close = (actual, expected, tolerance, message = 'value') =>

@@ -1,6 +1,7 @@
-// Whole-track analysis shared by the Logic, Star, Orbit, Density, Zoom,
-// Exchange, Seismic and Rings variations of Atlas. Everything they draw is derived from the decoded
-// samples here or, for per-frame detail, read from the samples at draw time.
+// Whole-track analysis shared by the Logic, Star, Orbit, Density, Zoom and
+// Exchange variations of Atlas and all of Atlas Mix. Everything they draw is
+// derived from the decoded samples here or, for per-frame detail, read from the
+// samples at draw time.
 // Workers measure parts of the track at once (see parallel-analysis.js) and one
 // of them joins the results. Pure: no DOM, no worker globals, so Node can test it.
 import { fftOf, bandSections, clamp, toDb } from './suite-dsp.js';

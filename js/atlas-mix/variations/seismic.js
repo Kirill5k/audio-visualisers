@@ -1,29 +1,28 @@
 // Seismic Atlas — the mix as a seismograph record: a page for each track, ruled
 // into lines that the playing moment writes one after another.
-import { clamp } from '../suite-dsp.js';
-import { once } from '../suite-model.js';
-import { SEISMIC_DEFAULTS, pagesOf, startedAt, titleScroll, ruling, fixedPages, lineLevels, levelAt, mixProfile } from '../mix-model.js';
-import { FULL, shortTime } from '../suite-draw.js';
+import { clamp } from '../../atlas-suite/suite-dsp.js';
+import { once } from '../../atlas-suite/suite-model.js';
+import { FRAME, shortTime } from '../mix-frame.js';
+import { SEISMIC_DEFAULTS, startedAt, ruling, fixedPages, lineLevels, levelAt, mixProfile, smooth } from '../mix-model.js';
 
-const X = 176, WIDTH = FULL.right - X, TITLE_Y = 130, TITLE = { size: 31, room: 1490 };
-const PAGE = { top: 160, height: 772 };
+const X = 210, WIDTH = FRAME.right - X;
+// The track's title stands above its page. A larger one pushes the page down.
+const TITLE = { y: 130, room: 44 }, PAGE = { top: 160, height: 728 };
 const COLUMNS = 1600;
-// The whole mix along the bottom, between the two clocks.
-const STRIP = { width: FULL.right - 104 - X, height: 58, pitch: 5.3, bar: 4 };
+// The whole mix along the bottom, between the two times.
+const STRIP = { height: 58, pitch: 5.3, bar: 4, gap: 16 };
 const LIFT = .6, SETTLE = .7;             // seconds a page takes to leave, and the next to arrive
 // Heights of the three traces as shares of the waveform size, and their
 // thickness as shares of the line thickness.
 const RISE = [.74, .3, .28], WEIGHT = [1, .68, .8];
 
-const smooth = value => { const t = clamp(value); return t * t * (3 - 2 * t); };
 const number = (settings, key, low, high) => clamp(Number.isFinite(settings[key]) ? settings[key] : SEISMIC_DEFAULTS[key], low, high);
 
 export default {
-  id: 'seismic', name: 'Seismic Atlas', meta: 'SEISMOGRAPH RECORD', fullFrame: true,
-  create({ draw: d, settings }) {
+  id: 'seismic', name: 'Seismic Atlas', names: 'seismic', rule: true,
+  create({ draw: d, settings, board }) {
     const levels = [0, 1, 2].map(() => new Float32Array(COLUMNS));
     const xs = new Float32Array(COLUMNS + 1), ys = new Float32Array(COLUMNS + 1);
-    let info = {};
 
     const look = () => ({
       size: number(settings, 'seismicSize', 28, 140), thickness: number(settings, 'seismicThickness', .5, 6),
@@ -31,30 +30,24 @@ export default {
       fixed: settings.seismicFixed === true ? Math.round(number(settings, 'seismicBars', 1, 64)) : null,
     });
 
-    function update({ A, time }) {
+    function update({ A, time, mix, text }) {
       const shape = look();
-      if (!A) return info = { idle: true, ...shape };
-      const mix = pagesOf(A, settings.setlist, settings.mixBpm), pages = shape.fixed ? fixedPages(A, mix, PAGE.height, shape.size, shape.fixed) : mix.pages;
+      if (!A) return { idle: true, ...shape };
+      const taller = Math.max(0, .73 * Math.max(text.number.size, text.name.size) - .73 * TITLE.room), height = PAGE.height - taller;
+      const pages = shape.fixed ? fixedPages(A, mix, height, shape.size, shape.fixed) : mix.pages;
       const current = pages[startedAt(pages, time)], since = time - current.start;
       // For a moment after a page ends it is still on screen, complete.
       const leaving = current.index > 0 && since < LIFT;
       const page = leaving ? pages[current.index - 1] : current, until = leaving ? page.end : time;
-      const { rows: count, bars, span, pitch, most = count } = shape.fixed ? page : ruling(page, PAGE.height, shape.size), length = page.end - page.start;
+      const { rows: count, bars, span, pitch, most = count } = shape.fixed ? page : ruling(page, height, shape.size);
       const row = leaving ? count : Math.min(count - 1, Math.floor((until - page.start) / span + 1e-9));
       const move = leaving ? smooth(since / LIFT) : current.index > 0 ? smooth((since - LIFT) / SETTLE) : 1;
-      const chapter = mix.chapters[page.chapter];
-      const s = {
-        A, time, mix, pages, page, chapter, until, row, leaving, rows: count, bars, span, pitch, ...shape, columns: Math.min(COLUMNS, Math.max(2, Math.floor(span * A.levelRate))),
+      return {
+        A, time, mix, pages, page, chapter: mix.chapters[page.chapter], until, row, leaving, rows: count, bars, span, pitch, ...shape, columns: Math.min(COLUMNS, Math.max(2, Math.floor(span * A.levelRate))),
         // Fixed lines begin at one height on every page, however many it holds.
-        top: PAGE.top + (PAGE.height - most * pitch) / 2,
+        titleY: TITLE.y + taller, top: PAGE.top + taller + (height - most * pitch) / 2,
         alpha: leaving ? 1 - move : move, dy: leaving ? -26 * move : 22 * (1 - move),
-        left: Math.max(0, Math.ceil(chapter.end - until - 1e-6)),
-        scroll: titleScroll(until - chapter.start, d.measure(chapter.title, TITLE), TITLE.room),
       };
-      info = { page: page.index, pages: pages.length, track: chapter.number, tracks: mix.tracks, title: chapter.title, bpm: 60 / page.beat, timed: page.timed,
-        rows: s.rows, row, barsPerLine: s.bars, fixed: Boolean(s.fixed), pitch, lineSeconds: s.span, leaving, pageSeconds: length, waveformSize: s.size,
-        titleOffset: s.scroll.offset, titleScrolls: s.scroll.gap > 0 };
-      return s;
     }
 
     const meta = s => {
@@ -80,7 +73,7 @@ export default {
         const share = idle ? 1 : Math.min(1, (s.page.end - from) / s.span);
         d.rule(ctx, X, crisp(y), X + share * WIDTH, crisp(y), { alpha: ahead ? .18 : .1, width: 1 / unit });
         if (idle) continue;
-        d.text(ctx, shortTime(from), FULL.left, y + 5, { size: 18, color: row === s.row ? p.text : p.guides, alpha: ahead ? .4 : 1 });
+        d.text(ctx, shortTime(from), FRAME.left, y + 5, { size: 18, color: row === s.row ? p.text : p.guides, alpha: ahead ? .4 : 1 });
         if (row >= s.row) continue;
         const filled = lineLevels(s.A, from, s.span, Math.min(s.page.end, from + s.span), s.columns, levels), step = WIDTH / s.columns;
         for (const band of [1, 2, 0]) {
@@ -99,28 +92,24 @@ export default {
     }
 
     const place = s => s.idle ? null : { dy: s.dy, alpha: s.alpha };
-    const pageKey = s => `${s.mix.key}|${s.page.start}|${s.page.end}`;
-    const layers = [
-      {
-        name: 'record', rect: [FULL.left - 4, 84, FULL.right - FULL.left + 12, 872], order: 'under', place,
-        key: s => s.idle ? 'idle' : `${pageKey(s)}|${s.row}|${s.rows}|${s.bars}|${s.pitch}|${s.size}|${s.thickness}|${s.glow}`, draw: drawRecord,
-      },
-      {
-        name: 'title', rect: [FULL.left - 4, TITLE_Y - 32, 1600, 44], order: 'under', place,
-        key: s => s.idle ? '' : `${pageKey(s)}|${s.scroll.offset.toFixed(2)}`,
-        draw(ctx, s) {
-          if (s.idle || !s.chapter.number) return;
-          // The title first: where it scrolls it clears what is beside it.
-          d.runningTitle(ctx, s.chapter.title, X, TITLE_Y, TITLE.room, s.scroll, { size: TITLE.size, color: d.palette.text });
-          d.text(ctx, String(s.chapter.number).padStart(2, '0'), FULL.left, TITLE_Y, { size: TITLE.size, color: d.palette.low });
-        },
-      },
-      {
-        name: 'trackClock', rect: [FULL.right - 156, TITLE_Y - 32, 160, 44], order: 'under', place,
-        key: s => s.idle || !s.mix.titled ? '' : `${s.left}`,
-        draw(ctx, s) { if (!s.idle && s.mix.titled) d.text(ctx, `−${shortTime(s.left)}`, FULL.right, TITLE_Y, { size: 24, align: 'right' }); },
-      },
-    ];
+    const layers = [{
+      name: 'record', rect: [FRAME.left - 4, 84, FRAME.right - FRAME.left + 12, 872], order: 'under', place, draw: drawRecord,
+      key: s => s.idle ? 'idle' : [s.mix.shape, s.page.start, s.page.end, s.row, s.rows, s.bars, s.pitch, s.top, s.size, s.thickness, s.glow].join('|'),
+    }];
+
+    /** The page's track and how much of it is left. They come and go with the page. */
+    function write(s, { text, palette }) {
+      if (s.idle || !s.mix.titled) return;
+      const y = s.titleY + s.dy, alpha = s.alpha, moves = alpha < 1, clockSize = text.name.size * 24 / 31;
+      const left = value => shortTime(Math.max(0, Math.ceil(value - 1e-6))), whole = left(s.chapter.end - s.chapter.start).replace(/\d/g, '0');
+      board.text(`−${left(s.chapter.end - s.until)}`, FRAME.right, y - text.name.shift, { size: clockSize, color: palette.guides, align: 'right', alpha, moves });
+      if (!s.chapter.number) return;
+      const number = { size: text.number.size, color: palette.low }, digits = '0'.repeat(Math.max(2, String(s.mix.tracks).length));
+      const titleX = Math.max(X, FRAME.left + board.measure(digits, number) + .8 * Math.max(number.size, text.name.size));
+      const room = FRAME.right - board.measure(`−${whole}`, { size: clockSize }) - 2 * clockSize - titleX;
+      board.text(String(s.chapter.number).padStart(2, '0'), FRAME.left, y - text.number.shift, { ...number, alpha, moves });
+      board.running(s.chapter.title, titleX, y - text.name.shift, Math.max(40, room), s.until - s.chapter.start, { size: text.name.size, color: palette.text, alpha });
+    }
 
     /** Soft light around the trace in `xs` and `ys`: a band that covers its spikes
      * within `reach` and fades out over `spread`. Unlike a wide stroke it never
@@ -178,29 +167,33 @@ export default {
 
     /** The whole mix: average level per slice, with a caret at each track start.
      * Bars sit on whole device pixels, so none looks wider than its neighbours. */
-    function paintStrip(p, s, c, scale) {
+    function paintStrip(p, s, c, { scale, clockEnd }) {
       const pitch = Math.max(3, Math.round(STRIP.pitch * scale)), bar = pitch - Math.max(1, Math.round((STRIP.pitch - STRIP.bar) * scale)), unit = 1 / scale;
-      const origin = Math.round(X * scale), count = Math.max(1, Math.floor(STRIP.width * scale / pitch)), foot = Math.round(FULL.foot * scale);
+      const from = Math.max(X, clockEnd.left + STRIP.gap), to = clockEnd.right - STRIP.gap;
+      const origin = Math.round(from * scale), count = Math.max(1, Math.floor((to - from) * scale / pitch)), foot = Math.round(FRAME.now * scale);
       const profile = once(s.A, `seismic:profile:${count}`, () => mixProfile(s.A, count)), now = s.time / s.A.duration * count;
       for (let i = 0; i < count; i++) {
         const height = Math.max(1, Math.round(profile[i] * STRIP.height * scale)), played = i + .5 < now;
         p.rect((origin + i * pitch) * unit, (foot - height) * unit, bar * unit, height * unit, played ? c.played : c.overview, played ? .95 : .45);
       }
       if (!s.mix.titled) return;
-      const size = clamp(Number.isFinite(settings.markerSize) ? settings.markerSize : 10, 4, 24), playing = startedAt(s.mix.chapters, s.time);
+      const size = clamp(Number.isFinite(settings.markerSize) ? settings.markerSize : 10, 4, 24), playing = startedAt(s.mix.chapters, s.time), tip = FRAME.now + 5;
       for (const chapter of s.mix.chapters) {
         if (!chapter.number) continue;
-        const x = X + chapter.start / s.A.duration * count * pitch * unit, active = chapter.index === playing;
-        p.triangle(x, FULL.foot + 5, x + size / 2, FULL.foot + 5 + size * .65, x - size / 2, FULL.foot + 5 + size * .65, active ? c.overview : c.played, active ? 1 : chapter.start < s.time ? .65 : .9);
+        const x = from + chapter.start / s.A.duration * count * pitch * unit, active = chapter.index === playing;
+        p.triangle(x, tip, x + size / 2, tip + size * .65, x - size / 2, tip + size * .65, active ? c.overview : c.played, active ? 1 : chapter.start < s.time ? .65 : .9);
       }
     }
 
-    function paint(p, s, { palette, scale }) {
+    function paint(p, s, env) {
       if (s.idle) return;
-      if (!s.leaving) paintLine(p, s, palette.rgb);
-      paintStrip(p, s, palette.rgb, scale);
+      if (!s.leaving) paintLine(p, s, env.palette.rgb);
+      paintStrip(p, s, env.palette.rgb, env);
     }
 
-    return { layers, update, paint, meta, info: () => info };
+    return {
+      layers, update, paint, write, meta,
+      info: s => s.idle ? { idle: true } : { page: s.page.index, pages: s.pages.length, title: s.chapter.title, rows: s.rows, row: s.row, barsPerLine: s.bars, fixed: Boolean(s.fixed), pitch: s.pitch, lineSeconds: s.span, leaving: s.leaving, waveformSize: s.size },
+    };
   },
 };

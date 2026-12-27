@@ -1,0 +1,24 @@
+.atlas-mix .text-row { margin-top: 12px; }
+.atlas-mix .text-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 7px; color: #bbc3c0; font-size: 11px; }
+.atlas-mix .text-head .section-title { margin: 0; }
+.atlas-mix .example { flex: none; min-height: 24px; padding: 0 9px; border-radius: 6px; font-size: 10px; }
+.atlas-mix .text-row input { width: 100%; padding: 8px 9px; text-overflow: ellipsis; border: 1px solid var(--edge); border-radius: 5px; outline: none; background: var(--atlas-black); color: var(--ink); font: 11px/1.4 "Inter", sans-serif; }
+.atlas-mix .text-row input:focus { border-color: rgba(218, 229, 225, .48); }
+.atlas-mix .text-row input::placeholder { color: color-mix(in srgb, var(--atlas-silver) 65%, transparent); }
+.atlas-mix .control.inactive { opacity: .45; }
+.atlas-mix .reset { width: 100%; margin-top: 12px; }
+/* A 3D picture can be dragged round. */
+.atlas-mix #stage.turns { cursor: grab; touch-action: none; }
+.atlas-mix #stage.turns:active { cursor: grabbing; }
+.atlas-mix #mixBpm[aria-invalid="true"] { border-color: var(--danger); }
+
+/* The playback bar and the settings lie over the text at the bottom of the frame.
+   The bar steps aside while that text is being set, and comes back when the pointer
+   is on it. The settings turn see-through while one of the text sliders is held. */
+.atlas-mix :is(#timeline, #readout) { transition: opacity 200ms ease; }
+.atlas-mix:has(.frame-text:hover, .frame-text :focus-visible) :is(#timeline, #readout):not(:hover, :focus-within) { opacity: 0; transition-delay: 150ms; }
+.atlas-mix #panel:has(.frame-text [type="range"]:active) { border-color: transparent; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.atlas-mix #panel:has(.frame-text [type="range"]:active) > :not(:has(:active)),
+.atlas-mix .frame-text:has([type="range"]:active) > :not(:has(:active)) { opacity: 0; }
+.atlas-mix .frame-text:has([type="range"]:active) { border-color: transparent; }
+.atlas-mix .frame-text .control:has([type="range"]:active) { border-radius: 2px; background: var(--atlas-black); box-shadow: 0 0 0 10px var(--atlas-black); }

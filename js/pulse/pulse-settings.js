@@ -4,6 +4,11 @@ export const PULSE_COLOR_PRESETS = Object.freeze({
   ocean: { name: 'Ocean', colors: { colorLow:'#70d6ff',colorMid:'#5d9eff',colorHigh:'#b9a7ff',colorText:'#e6f2ff',colorGuides:'#788da5' } },
   ember: { name: 'Ember', colors: { colorLow:'#ffbc72',colorMid:'#ff7e79',colorHigh:'#ffd99e',colorText:'#fff0df',colorGuides:'#aa8d81' } },
   orchid: { name: 'Orchid', colors: { colorLow:'#c6a2ff',colorMid:'#f1a5cd',colorHigh:'#92ceff',colorText:'#f4edff',colorGuides:'#a199b2' } },
+  aurora: { name: 'Aurora', colors: { colorLow:'#7cf2a4',colorMid:'#b28dff',colorHigh:'#6fd9ff',colorText:'#eafff3',colorGuides:'#7f9a93' } },
+  sunset: { name: 'Sunset', colors: { colorLow:'#ff8fb0',colorMid:'#ffb56b',colorHigh:'#a793ff',colorText:'#fff0f3',colorGuides:'#a58f9b' } },
+  moss: { name: 'Moss', colors: { colorLow:'#9fce72',colorMid:'#f0e3a6',colorHigh:'#5fb08a',colorText:'#f1f4e3',colorGuides:'#8a967f' } },
+  neon: { name: 'Neon', colors: { colorLow:'#e4f25c',colorMid:'#ff79b8',colorHigh:'#62e0ff',colorText:'#fdfff0',colorGuides:'#97997f' } },
+  mono: { name: 'Mono', colors: { colorLow:'#ffffff',colorMid:'#b9bec4',colorHigh:'#9aa0a8',colorText:'#c6cace',colorGuides:'#858a90' } },
 });
 
 export const PULSE_TRACE_DEFAULTS = Object.freeze({
