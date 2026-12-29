@@ -24,8 +24,8 @@ function apart(one, other) {
   return Math.hypot(...p.map((value, i) => value - q[i]));
 }
 
-test('the ten colour presets are complete, and the pages start with the first', () => {
-  assert.equal(presets.length, 10);
+test('the fifteen colour presets are complete, and the pages start with the first', () => {
+  assert.equal(presets.length, 15);
   assert.equal(presets[0][0], 'atlas');
   for (const [id, { name, colors }] of presets) {
     assert.ok(name, id);

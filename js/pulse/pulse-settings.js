@@ -8,6 +8,11 @@ export const PULSE_COLOR_PRESETS = Object.freeze({
   sunset: { name: 'Sunset', colors: { colorLow:'#ff8fb0',colorMid:'#ffb56b',colorHigh:'#a793ff',colorText:'#fff0f3',colorGuides:'#a58f9b' } },
   moss: { name: 'Moss', colors: { colorLow:'#9fce72',colorMid:'#f0e3a6',colorHigh:'#5fb08a',colorText:'#f1f4e3',colorGuides:'#8a967f' } },
   neon: { name: 'Neon', colors: { colorLow:'#e4f25c',colorMid:'#ff79b8',colorHigh:'#62e0ff',colorText:'#fdfff0',colorGuides:'#97997f' } },
+  coral: { name: 'Coral', colors: { colorLow:'#ff7f6e',colorMid:'#ffd291',colorHigh:'#66d9cc',colorText:'#fff1ec',colorGuides:'#a68e89' } },
+  gold: { name: 'Gold', colors: { colorLow:'#f5c945',colorMid:'#6aaeff',colorHigh:'#f09a6a',colorText:'#fbf5e4',colorGuides:'#9c947d' } },
+  indigo: { name: 'Indigo', colors: { colorLow:'#8ea6ff',colorMid:'#5fe0d6',colorHigh:'#dcb2ff',colorText:'#ebeeff',colorGuides:'#858bad' } },
+  fuchsia: { name: 'Fuchsia', colors: { colorLow:'#ff7ff0',colorMid:'#93a2ff',colorHigh:'#7df0de',colorText:'#ffeefc',colorGuides:'#a48ca5' } },
+  copper: { name: 'Copper', colors: { colorLow:'#dd9468',colorMid:'#7cc7a8',colorHigh:'#f2d3b0',colorText:'#f7ebe1',colorGuides:'#9a897c' } },
   mono: { name: 'Mono', colors: { colorLow:'#ffffff',colorMid:'#b9bec4',colorHigh:'#9aa0a8',colorText:'#c6cace',colorGuides:'#858a90' } },
 });
 
