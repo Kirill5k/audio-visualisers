@@ -2,10 +2,11 @@
 // a band of its own colour, beside the list of tracks so far.
 import { clamp } from '../../atlas-suite/suite-dsp.js';
 import { FRAME, paintPen, shortTime } from '../mix-frame.js';
-import { RINGS_DEFAULTS, ANGLES, windRings, levelAt, blend, cssOf, smooth } from '../mix-model.js';
+import { RINGS_DEFAULTS, ANGLES, windRings, bassAt, blend, cssOf, smooth } from '../mix-model.js';
 
 const TAU = Math.PI * 2, BEATS = 16;
 const CY = 538, RADIUS = 372, CORE = 6, LIVE = 46;
+const PUSH = 1.2;                         // makes up for the peaks that the steady bass level lacks
 // Sizes shrink for long setlists, down to the tightest pitch that is readable.
 const LIST = { x: 1116, top: 140, bottom: 920, pitch: 43, size: 22, tightest: 25 };
 const REVEAL = .8;                        // seconds a new title takes to appear
@@ -129,19 +130,17 @@ export default {
       // with no turn that ends at once.
       const beats = s.wound.beats, stride = 2 * Math.max(1, Math.ceil(TAIL * BEATS * s.beat * 1.25 * A.levelRate / 2 / TRAIL));
       let count = 0, glowing = 0;
-      const point = (at, level) => {
+      const levelOf = moment => Math.min(1, bassAt(A, moment) * PUSH), point = (at, level) => {
         const angle = angleOf(at), radius = edge * grain(angle) + level * live, age = turn - at;
         fades[count] = (1 - clamp(age / TAIL)) ** 3; widths[count] = 1 - .5 * smooth(age); glows[count] = clamp(1 - age) ** 1.5;
         if (age < 1) glowing = count + 2;
         xs[count] = cx + Math.cos(angle) * radius; ys[count++] = CY + Math.sin(angle) * radius;
       };
-      const level = levelAt(A, 0, time);
+      const level = levelOf(time);
       point(turn, level);
       for (let i = Math.floor(time * A.levelRate / stride) * stride; i >= 0 && count < TRAIL; i -= stride) {
         const at = beats(i / A.levelRate) / BEATS;
-        let peak = 0;
-        for (let k = i; k < i + stride; k++) peak = Math.max(peak, A.levels[k * 3] || 0);
-        point(at, peak / 255);
+        point(at, levelOf(i / A.levelRate));
         if (at <= 0 || turn - at >= TAIL) break;
       }
       if (glow.level > 0) { p.glow(true); p.polyline(xs, ys, 0, Math.min(glowing, count), 11.6, c.low, .15 * glow.level, glows); p.glow(false); }

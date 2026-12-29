@@ -3,6 +3,7 @@
 // Rings winds the mix into. Everything follows from the analysis and the setlist,
 // so preview, seeking and export agree. Pure: no DOM, so Node can test it.
 import { clamp } from '../atlas-suite/suite-dsp.js';
+import { once } from '../atlas-suite/suite-model.js';
 
 export const SEISMIC_DEFAULTS = Object.freeze({ seismicSize: 54, seismicThickness: 2.5, seismicGlow: .3, seismicDot: 7, seismicFixed: false, seismicBars: 16 });
 export const RINGS_DEFAULTS = Object.freeze({ ringSize: 100 });
@@ -25,6 +26,26 @@ export function levelAt(A, band, time) {
   const i = Math.min(Math.floor(at), Math.max(0, last - 1)), t = Math.min(1, at - i);
   const a = A.levels[i * BANDS + band], b = last > 0 ? A.levels[(i + 1) * BANDS + band] : a;
   return (a + (b - a) * t) / 255;
+}
+
+/** The level of the bass, 0–1, without the tremble of its own waves: measured in
+ * slices shorter than one of them, it goes up and down with almost every frame. */
+const BELL = .02;                         // seconds
+const bassOf = A => once(A, 'steady-bass', () => {
+  const count = A.levels.length / BANDS, wide = Math.ceil(BELL * 3 * A.levelRate), bell = Array.from({ length: wide * 2 + 1 }, (_, i) => Math.exp(-.5 * ((i - wide) / (BELL * A.levelRate)) ** 2));
+  const sum = bell.reduce((a, b) => a + b), bass = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    let level = 0;
+    for (let j = -wide; j <= wide; j++) if (i + j >= 0 && i + j < count) level += bell[j + wide] * A.levels[(i + j) * BANDS];
+    bass[i] = level / sum / 255;
+  }
+  return bass;
+});
+export function bassAt(A, time) {
+  const bass = bassOf(A), at = time * A.levelRate, last = bass.length - 1;
+  if (!(at >= 0) || at > last) return 0;
+  const i = Math.floor(at);
+  return bass[i] + (bass[Math.min(last, i + 1)] - bass[i]) * (at - i);
 }
 
 /** The mix split at its track starts. Audio before the first start is an

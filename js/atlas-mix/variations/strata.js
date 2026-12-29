@@ -30,8 +30,8 @@ export default reliefPicture({
       nx: 150, ny: 420, declare: `${declare} uniform float uLate, uSink, uUnder; uniform vec3 uBed;`, place, values: { ...values, uWarp: warp.texture, uLate: 0, uSink: 0, uUnder: -1, uBed: new THREE.Vector3() },
       shape: `vec3 shape(vec2 uv, int i) {
         vec2 q = warp(uv.y);
-        float f = uv.x, z = mix(uFirst, uPen, uv.y), age = q.x + uLate, lod = log2(max(q.y / 420. * 1.5, 1.)), old = smoothstep(160., 900., age), v = field(f, age, settle(age, lod));
-        float y = ground(uPart, f, z) + ${RELIEF} * mix(standing() * pow(v, 2.2) * 1.35, uThin * raised(v), old);
+        float f = uv.x, z = mix(uFirst, uPen, uv.y), age = q.x + uLate, lod = log2(max(q.y / 420. * 1.5, 1.)), old = smoothstep(160., 900., age), v = calm(f, age, settle(age, lod));
+        float y = ground(uPart, f, z) + ${RELIEF} * mix(standing() * pow(v, 2.2) * 1.7, uThin * raised(v), old);
         vAge = age; vAmp = mix(pow(v, 2.) * 1.2, raised(v), old); vGap = q.y / ((uPen - uFirst) * 620.); vX = vec4(f, z, 0., 0.);
         if (uUnder >= 0.) y = mix(y, top(uPart + 1, f, z), uSink);
         else y = mix(top(uPart, f, z), y, uv.y > .9985 ? 0. : uRise);
@@ -79,9 +79,9 @@ export default reliefPicture({
     });
     const sides = [side(true, '0.', '1.'), side(true, '1.', '.874'), side(false, '0.', '.8')], front = side(false, '1.', '.874');
     const curve = `vec3 curve(float s, int i, inout float alpha, inout vec3 c) {
-      float v = field(s, 0., 1.);
+      float v = calm(s, 0., 0.);
       c = mix(tintAt(0.), uText, sat(v * v * 1.3)); alpha = .5 + .5 * v;
-      return spot(s, mix(top(uPart, s, uPen), ground(uPart, s, uPen) + ${RELIEF} * standing() * pow(v, 2.2) * 1.35, uRise) + .004, uPen);
+      return spot(s, mix(top(uPart, s, uPen), ground(uPart, s, uPen) + ${RELIEF} * standing() * pow(v, 2.2) * 1.7, uRise) + .004, uPen);
     }`;
     const halo = relief.wire({ pieces: 160, wide: 30, soft: true, declare, place, curve, values: { ...values }, order: 3 }), pen = relief.wire({ pieces: 160, wide: 3, declare, place, curve, values: { ...values }, order: 4 });
     let texture = null;

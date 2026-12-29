@@ -15,8 +15,8 @@ const PLACE = `
   float along(int i, float s) { return i == uPart ? mix(uFirst, uPen, s) : s; }
   // Height of the land at radius r, where 1 is the coast. Below 0 it is under water.
   float land(float r, float age, float lod) {
-    float v = field(min(r, 1.) * .95, age, settle(age, lod)), d = 1. - r;
-    v = mix(pow(v, 1.9) * 1.5, pow(sat(v * 1.9 - .22), 1.35) * 1.1, smoothstep(160., 1000., age));
+    float v = calm(min(r, 1.) * .95, age, settle(age, lod)), d = 1. - r;
+    v = mix(pow(v, 1.9) * 1.8, pow(sat(v * 1.9 - .22), 1.35) * 1.1, smoothstep(160., 1000., age));
     v = mix(field(.05, age, 10.) * .9, v, smoothstep(0., .16, r));
     return d > 0. ? pow(d, .75) * (.10 + 1.05 * v) - .13 : -.13 + d * .55;
   }
@@ -68,7 +68,7 @@ export default reliefPicture({
       }`,
     });
     const curve = `vec3 curve(float s, int i, inout float alpha, inout vec3 c) {
-      float e = land(s * 1.05, 0., 1.);
+      float e = land(s * 1.05, 0., 0.);
       c = mix(tintAt(0.), uText, sat(e * 1.6)); alpha = e > 0. ? 1. : .35;
       return spot(uPart, uPen, s * 1.05, e + .006);
     }`;

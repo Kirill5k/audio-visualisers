@@ -3,7 +3,7 @@
 import { clamp } from '../../atlas-suite/suite-dsp.js';
 import { once } from '../../atlas-suite/suite-model.js';
 import { FRAME, shortTime } from '../mix-frame.js';
-import { SEISMIC_DEFAULTS, startedAt, ruling, fixedPages, lineLevels, levelAt, mixProfile, smooth } from '../mix-model.js';
+import { SEISMIC_DEFAULTS, startedAt, ruling, fixedPages, lineLevels, bassAt, mixProfile, smooth } from '../mix-model.js';
 
 const X = 210, WIDTH = FRAME.right - X;
 // The track's title stands above its page. A larger one pushes the page down.
@@ -15,6 +15,7 @@ const LIFT = .6, SETTLE = .7;             // seconds a page takes to leave, and 
 // Heights of the three traces as shares of the waveform size, and their
 // thickness as shares of the line thickness.
 const RISE = [.74, .3, .28], WEIGHT = [1, .68, .8];
+const RIDE = 1.15;                        // brings the steady bass level up to the peaks that the trace shows
 
 const number = (settings, key, low, high) => clamp(Number.isFinite(settings[key]) ? settings[key] : SEISMIC_DEFAULTS[key], low, high);
 
@@ -137,13 +138,15 @@ export default {
       }
     }
 
-    /** The line being written, ending in the bright dot. */
+    /** The line being written, ending in the bright dot. The dot follows the steady
+     * bass; what has been written stays as it is. */
     function paintLine(p, s, c) {
       const from = s.page.start + s.row * s.span, y = baseline(s, s.row) + s.dy, step = WIDTH / s.columns, a = s.alpha;
       const filled = lineLevels(s.A, from, s.span, s.until, s.columns, levels), x = X + clamp((s.until - from) / s.span) * WIDTH;
+      const level = Math.min(1, bassAt(s.A, s.until) * RIDE), top = traceY(s, y, 0, level), dot = s.dot;
       for (const band of [1, 2, 0]) {
         for (let i = 0; i < filled; i++) { xs[i] = X + (i + .5) * step; ys[i] = traceY(s, y, band, levels[band][i]); }
-        xs[filled] = Math.max(x, filled ? xs[filled - 1] : X); ys[filled] = traceY(s, y, band, levelAt(s.A, band, s.until));
+        xs[filled] = Math.max(x, filled ? xs[filled - 1] : X); ys[filled] = band ? filled ? ys[filled - 1] : traceY(s, y, band, 0) : top;
         const width = s.thickness * WEIGHT[band] * (band ? 1 : 1.33), color = c.bands[band];
         if (!band && s.glow > 0) {
           p.glow(true);
@@ -154,7 +157,6 @@ export default {
         p.polyline(xs, ys, 0, filled + 1, width, color, [1, .65, .85][band] * a);
       }
       p.line(x, y - s.size * .8, x, y + s.size * .32, 1, c.text, .35 * a);
-      const level = levelAt(s.A, 0, s.until), top = traceY(s, y, 0, level), dot = s.dot;
       if (!(dot > 0)) return;
       if (s.glow > 0) {
         p.glow(true);

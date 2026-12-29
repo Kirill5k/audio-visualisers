@@ -28,8 +28,8 @@ const PLACE = `
     return vec3(cos(turn), 0., sin(turn)) * c.x + vec3(0., c.y, 0.) + vec3(-sin(turn), 0., cos(turn)) * a * w * mix(1., .93, a * a);
   }
   float high(float a, float age, float lod) {
-    float v = field(pow(abs(a), .9) * .96, age, settle(age, lod));
-    return mix(pow(v, 2.1) * 1.4, pow(sat(v * 1.8 - .18), 1.5), smoothstep(160., 900., age));
+    float v = calm(pow(abs(a), .9) * .96, age, settle(age, lod));
+    return mix(pow(v, 2.1) * 1.7, pow(sat(v * 1.8 - .18), 1.5), smoothstep(160., 900., age));
   }
 `;
 

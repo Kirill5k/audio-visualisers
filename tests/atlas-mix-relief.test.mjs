@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { GRID_ROWS, hzRow } from '../js/atlas-suite/suite-analysis-core.js';
-import { pagesOf } from '../js/atlas-mix/mix-model.js';
+import { bassAt, pagesOf } from '../js/atlas-mix/mix-model.js';
 import {
   LAYER, PER_BAR, PER_BEAT, PER_PHRASE, REEL, ROWS, VIEW_DEFAULTS, WARP,
   barLevel, chartOf, closing, layersOf, petalsOf, rollAt, settleInto, spectraOf, spread, starsOf, viewOf,
@@ -101,6 +101,22 @@ test('levels are read smoothly between bars', () => {
     last = level;
   }
   assert.ok(barLevel(spectra, -100, 0) >= 0 && barLevel(spectra, spectra.end + 1e4, 1) >= 0, 'also beyond both ends');
+});
+
+test('the level of the bass follows kicks without trembling', () => {
+  // A kick every half second, on a low note whose own waves the slices pick up.
+  const levelRate = 125, count = levelRate * 20, levels = new Uint8Array(count * 3);
+  for (let i = 0; i < count; i++) { const time = i / levelRate; levels[i * 3] = 220 * Math.exp(-(time % .5) * 7) * (.75 + .25 * Math.sin(time * Math.PI * 2 * 47)); }
+  const A = { levels, levelRate, store: new Map() }, seen = Array.from({ length: 60 * 18 }, (_, f) => bassAt(A, 1 + f / 60));
+  let turns = 0;
+  for (let f = 2; f < seen.length; f++) if ((seen[f] - seen[f - 1]) * (seen[f - 1] - seen[f - 2]) < 0) turns++;
+  assert.ok(turns <= 18 * 2 * 2 + 2, `up and down once a kick, not ${turns} times`);
+  for (let kick = 2; kick < 18; kick += .5) {
+    const around = Array.from({ length: 50 }, (_, i) => bassAt(A, kick - .2 + i * .01)), top = around.indexOf(Math.max(...around)) * .01 - .2;
+    assert.ok(Math.abs(top) < .05, `a kick is seen when it is heard, not ${top} s off`);
+    assert.ok(Math.max(...around) > Math.min(...around) * 4, 'and stands out');
+  }
+  assert.equal(bassAt(A, -1), 0); assert.equal(bassAt(A, 21), 0);
 });
 
 test('fresh sound settles from the pen to its place, and never jumps', () => {

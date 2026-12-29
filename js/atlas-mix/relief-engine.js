@@ -4,7 +4,7 @@
 // any moment can be drawn directly and always looks the same.
 import * as THREE from 'three';
 import { H, W } from '../atlas-suite/suite-draw.js';
-import { levelAt } from './mix-model.js';
+import { bassAt } from './mix-model.js';
 import { PER_BAR, PER_PHRASE, ROWS, WARP, settleInto } from './relief-model.js';
 
 const RECENT = 1024, LEVELS = 6;          // spectra kept at each level of detail, and how many levels
@@ -48,6 +48,21 @@ const COMMON = `
     lod = clamp(max(lod, log2(max(age, 1.) / 900.)), 0., 10.);
     float k = floor(lod), m = lod - k;
     return m < .01 ? tap(f, age, k) : mix(tap(f, age, k), tap(f, age, k + 1.), m);
+  }
+  // A row of spectra on a smooth curve through steps of 2^k spectra. Straight lines
+  // between them would make a pen twitch and leave a ragged landscape.
+  float glide(float f, float age, float k) {
+    if (k > ${LEVELS - 1}.5) return tap(f, age, k);
+    float s = exp2(k), x = (uNear - age) / s - .5, i = floor(x), t = x - i, q = 1. - t;
+    float w1 = (4. - 6. * t * t + 3. * t * t * t) / 6., a = q * q * q / 6. + w1, w3 = t * t * t / 6., b = 1. - a;
+    return a * tap(f, uNear - (i - .5 + w1 / a) * s, k) + b * tap(f, uNear - (i + 1.5 + w3 / b) * s, k);
+  }
+  // The spectrum as everything that moves with the sound shows it, without its tremble.
+  // Quarter beats keep the kicks sharp; the restless treble is followed in half beats.
+  float calm(float f, float age, float lod) {
+    lod = clamp(max(lod, 2. + smoothstep(.25, .6, f)), 0., 10.);
+    float k = floor(lod), m = lod - k;
+    return m < .01 ? glide(f, age, k) : mix(glide(f, age, k), glide(f, age, k + 1.), m);
   }
   // Detail of a surface that settles: single beats at the pen, whole bars later on.
   float settle(float age, float lod) { return max(lod, 6. * smoothstep(160., 900., age)); }
@@ -434,7 +449,7 @@ export function createRelief({ renderer, scene }) {
       shared.uNow.value = now; shared.uTop.value = top; shared.uNear.value = now % (RECENT << LEVELS - 1);
       shared.uGlow.value = glow.level; shared.uSpeed.value = glow.speed; shared.uReach.value = glow.reach;
       shared.uHeight.value = (settings.reliefHeight ?? 100) / 100; shared.uLines.value = (settings.reliefLines ?? 100) / 100;
-      if (glow.level > 0) for (let i = 0; i < PAST; i++) shared.uPast.value[i] = levelAt(A, 0, time - i / PAST_RATE);
+      if (glow.level > 0) for (let i = 0; i < PAST; i++) shared.uPast.value[i] = bassAt(A, time - i / PAST_RATE);
       for (const [name, key] of [['uLow', 'low'], ['uMid', 'mid'], ['uHigh', 'high'], ['uText', 'text'], ['uGuide', 'guides']]) shared[name].value.fromArray(palette.rgb[key]);
     },
     /** Draws what the drawings show. The picture fades out towards the text above

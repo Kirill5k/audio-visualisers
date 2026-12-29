@@ -4,7 +4,7 @@ import { clamp } from '../../atlas-suite/suite-dsp.js';
 import { createInk } from '../gpu-lines.js';
 import { CAPS, paintPen } from '../mix-frame.js';
 import { STEPS, countLabel, fewestBars, finale, gridOf, mixOf, oncePerMix, spanLabel, stretchesOf } from '../mix-grid.js';
-import { levelAt, smooth, startedAt } from '../mix-model.js';
+import { bassAt, smooth, startedAt } from '../mix-model.js';
 
 const TAU = Math.PI * 2;
 const TURNS = 2.55, GROWTH = 3.05;        // turns by the end of the mix, and how much wider each one is
@@ -15,6 +15,8 @@ const RIB_BARS = [.25, .5, 1, 2, 4, 8, 16], MOST_RIBS = 1150, SPIRAL = 2600, UNB
 const NUMBER = 18, BESIDE = 12;           // size of the track numbers, and how far from the shell they stand
 
 const edgeOf = share => Math.sin(Math.PI * clamp(share, .02, .98)) ** .4;
+/** How far the kicks swing a rib at this beat, from one sixteenth note to the next. */
+const kickAt = (grid, beat) => { const step = beat * STEPS, at = Math.floor(step); return mixOf(grid.peak(0, at), grid.peak(0, at + 1), smooth(step - at)) * KICK; };
 const bowOf = share => BOW * Math.sin(Math.PI * share) + .05 * share;
 
 function makeShell(A, mix) {
@@ -25,8 +27,7 @@ function makeShell(A, mix) {
     // z: how far the music swings it to the side.
     const points = clamp(Math.round((rib.to - rib.from) * STEPS * 1.5), 48, 192), angle = angleAt(rib.start), shares = rib.first ? [0, 0, 0] : grid.parts[rib.part].shares;
     for (let i = 0; i <= points; i++) {
-      const share = i / points, beat = mixOf(rib.from, rib.to, share), step = beat * STEPS, at = Math.floor(step);
-      const kick = mixOf(grid.peak(0, at), grid.peak(0, at + 1), smooth(step - at)), swing = (kick * KICK + (i & 1 ? .5 : -.5) * grid.peak(2, at)) * edgeOf(share);
+      const share = i / points, beat = mixOf(rib.from, rib.to, share), swing = (kickAt(grid, beat) + (i & 1 ? .5 : -.5) * grid.peak(2, Math.floor(beat * STEPS))) * edgeOf(share);
       ink.add(angle, share, rib.first ? 0 : swing, grid.timeOf(beat), shares, rib.first ? .95 : .26 + .5 * rib.loud, rib.first ? 2.4 : .9 + .8 * rib.loud, i < points, 0, 1);
     }
   }
@@ -91,8 +92,8 @@ export default {
         const seen = clamp(((to - from) * RADIUS * Math.exp(-TIGHT * back) - 24) / 16) * clamp((TAU - .2 - back) / .2);
         if (seen > 0) numbers.push({ part, seen, back });
       }
-      const rib = ribs[startedAt(ribs, time)], share = clamp((grid.beatAt(time) - rib.from) / (rib.to - rib.from)), level = levelAt(A, 0, time);
-      return { grown, rib, share, level, numbers, part: grid.partAt(time), pen: spot(grown, angleAt(rib.start) + level * KICK * SWAY * edgeOf(share), share) };
+      const rib = ribs[startedAt(ribs, time)], beat = grid.beatAt(time), share = clamp((beat - rib.from) / (rib.to - rib.from)), swing = rib.first ? 0 : kickAt(grid, beat) * edgeOf(share);
+      return { grown, rib, share, level: bassAt(A, time), numbers, part: grid.partAt(time), pen: spot(grown, angleAt(rib.start) + swing * SWAY, share) };
     }
 
     function paint(p, s, { palette, glow }) {

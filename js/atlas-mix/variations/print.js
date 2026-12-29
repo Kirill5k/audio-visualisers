@@ -4,7 +4,7 @@ import { clamp } from '../../atlas-suite/suite-dsp.js';
 import { createInk } from '../gpu-lines.js';
 import { paintPen, shortTime } from '../mix-frame.js';
 import { countLabel, gridOf, mixOf, oncePerMix } from '../mix-grid.js';
-import { colourMixes, levelAt, smooth, startedAt } from '../mix-model.js';
+import { bassAt, colourMixes, levelAt, smooth, startedAt } from '../mix-model.js';
 import { HALF, LIFT, cardOf, edgeAt, ridgesOf } from '../print-model.js';
 
 const CY = 517, SIZE = .95, CARD = { x: 936, y: 104, w: 870, h: 832 }, MIDDLE = CARD.x + CARD.w / 2, BESIDE = 462, ALONE = 960;
@@ -109,7 +109,7 @@ export default {
       const c = palette.rgb;
       if (s.idle) { oval(p, [ALONE, CY], SIZE, c.guides, .3); oval(p, [ALONE, CY + 20], SIZE * .55, c.guides, .2); oval(p, [ALONE, CY + 30], SIZE * .2, c.guides, .2); return; }
       if (set.card) for (const print of set.prints) if (print.index >= s.print.index) oval(p, fitted(print.at, s.fit), set.card.scale * s.fit * 1.05, print === s.print ? c.low : c.guides, print === s.print ? .5 : .16);
-      paintPen(p, s.x, s.y, glow, c.low, levelAt(A, 0, time));
+      paintPen(p, s.x, s.y, glow, c.low, bassAt(A, time));
     }
 
     /** Track numbers on the card, with start times where all of them have room. */

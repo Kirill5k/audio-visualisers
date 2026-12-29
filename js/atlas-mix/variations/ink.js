@@ -7,7 +7,7 @@ import { WAVES, carried, lookOf, penAt, planDrops, pouredAt, stirred, zoomAt } f
 import { createInk } from '../gpu-lines.js';
 import { paintPen } from '../mix-frame.js';
 import { BAR, gridOf, mixOf, oncePerMix, spanLabel } from '../mix-grid.js';
-import { levelAt, smooth, startedAt } from '../mix-model.js';
+import { bassAt, smooth, startedAt } from '../mix-model.js';
 
 const TAU = Math.PI * 2, CX = 960, CY = 544;
 // Points per beat, the fewest and most per drop to begin with, how far apart they may
@@ -16,7 +16,7 @@ const PER_BEAT = 8, PER_DROP = [200, 280], APART = 12, PASSES = 3, LOOK = 24;
 const WIDE = 1024;                        // points in a row of the textures that hold their positions
 // The bass moves the newest part of the line: how far, about which level, and for how
 // many beats until it has come to rest, one turn if possible. TRAIL: the most points.
-const LIVE = 34, REST = .55, TAIL = [16, 32], TRAIL = 2048;
+const LIVE = 42, REST = .48, TAIL = [16, 32], TRAIL = 2048;
 const ROOM = 46;                          // radius from which on a turn has room for all of that
 
 // What one drop does to a point, the same as `pushed` in ink-model.js. The drop
@@ -182,7 +182,7 @@ export default {
       const onScreen = ([x, y]) => [CX + (x - eye[0]) * zoom, CY + (y - eye[1]) * zoom];
 
       // The newest part, backwards from the pen.
-      const level = levelAt(A, 0, time), end = Math.max(0, beat - line.tail);
+      const level = bassAt(A, time), end = Math.max(0, beat - line.tail);
       let own = index, pen = null;
       const draw = (at, height) => {
         while (own && at < drops[own].from) own--;
@@ -198,11 +198,9 @@ export default {
       for (let i = Math.floor(time * A.levelRate / stride) * stride; i >= 0; i -= stride) {
         const at = grid.beatAt(i / A.levelRate);
         if (at <= end) break;
-        let peak = 0;
-        for (let k = i; k < i + stride; k++) peak = Math.max(peak, A.levels[k * 3] || 0);
-        draw(at, peak / 255);
+        draw(at, bassAt(A, i / A.levelRate));
       }
-      draw(end, levelAt(A, 0, grid.timeOf(end)));
+      draw(end, bassAt(A, grid.timeOf(end)));
       tail.send();
 
       // On the way to the next track's place, the light comes along.

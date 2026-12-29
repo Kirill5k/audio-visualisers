@@ -45,8 +45,8 @@ export default reliefPicture({
     });
     // The spectrum of the moment, as a column of light where the stars come from.
     const curve = `vec3 curve(float s, int i, inout float alpha, inout vec3 c) {
-      float v = field(s, 0., 1.);
-      c = mix(tintAt(0.), uText, v); alpha = pow(v, 3.) * 1.6;
+      float v = calm(s, 0., 0.);
+      c = mix(tintAt(0.), uText, v); alpha = pow(v, 3.) * 2.1;
       return arm(uNow / uEnd, 0., .02 + s * .34);
     }`;
     const light = { declare, place, curve, look: 'add', depth: false };

@@ -7,7 +7,7 @@ import { createDraw, resolvePalette, spaced, W, H } from '../atlas-suite/suite-d
 import { clamp } from '../atlas-suite/suite-dsp.js';
 import { createLineEngine } from './gpu-lines.js';
 import { FRAME, TITLE_STYLE, glowOf, middleRow, patchAt, shortTime, textOf, textTop } from './mix-frame.js';
-import { levelAt, pagesOf, smooth, startedAt } from './mix-model.js';
+import { bassAt, pagesOf, smooth, startedAt } from './mix-model.js';
 import { createTextBoard } from './mix-text.js';
 
 const BLACK = new THREE.Color('#000000');
@@ -109,7 +109,7 @@ export function createMixScene(stage, settings, variation) {
       A, time: now, duration, mix, scale, glow, text, clockEnd, textTop: textTop(text, variation.names === 'row' && mix?.titled), settings, palette: state.palette,
       chapter: mix && mix.chapters[startedAt(mix.chapters, now)], page: mix && mix.pages[startedAt(mix.pages, now)],
     };
-    lines.begin({ width: deviceWidth, height: deviceHeight, scale, time: now, palette: state.palette, pulse: A ? glow.level : 0, level: ago => levelAt(A, 0, now - ago) });
+    lines.begin({ width: deviceWidth, height: deviceHeight, scale, time: now, palette: state.palette, pulse: A ? glow.level : 0, level: ago => bassAt(A, now - ago) });
     frame = instance.update(env) || { idle: true };
     readouts = { ...instance.info?.(frame, env), ...(A && { bpm: 60 / env.page.beat, timed: env.page.timed, track: env.chapter.number, tracks: mix.tracks }) };
 

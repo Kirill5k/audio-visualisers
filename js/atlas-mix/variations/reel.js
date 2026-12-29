@@ -6,23 +6,29 @@ import { REEL, rollAt } from '../relief-model.js';
 import { around, reliefPicture } from '../relief-picture.js';
 
 const TALL = .62, WOUND = .2;             // how high a peak stands on the strip and on the roll
+// One row of points for every spectrum on the strip and once around the fullest roll.
+const ALONG = Math.ceil((REEL.long + Math.PI * 2 * REEL.full) / REEL.speed) + 2;
 const PLACE = `
   const float LONG = ${REEL.long}, SPEED = ${REEL.speed.toFixed(8)}, CORE = ${REEL.core};
-  float high(float f, float age) { return pow(field(f, age, 1.), 2.2) * 1.2 * (1. - smoothstep(.93, 1., abs(f * 2. - 1.)) * .8); }
+  float high(float f, float age) { return pow(calm(f, age, 0.), 2.2) * 1.5 * (1. - smoothstep(.93, 1., abs(f * 2. - 1.)) * .8); }
 `;
 
 export default reliefPicture({
   id: 'reel', name: 'Reel Atlas', word: 'RING',
   create(relief) {
-    const values = { uRadius: REEL.core, uTurn: 0 }, declare = 'uniform float uRadius, uTurn;', place = PLACE;
+    const values = { uRadius: REEL.core, uTurn: 0, uShift: 0 }, declare = 'uniform float uRadius, uTurn, uShift;', place = PLACE;
     const strip = relief.sheet({
-      nx: 180, ny: 900, declare, place, values,
+      nx: 180, ny: ALONG, declare, place, values,
+      // Every row stays with one spectrum and travels along with it. If the sound slid
+      // through points that stand still, its peaks would flicker on their way. The
+      // relief is pressed flat where the strip runs under the roll.
       shape: `vec3 shape(vec2 uv, int i) {
-        float total = LONG + TAU * uRadius, far = uv.y * total, age = min(far / SPEED, uNow), h = high(uv.x, age), x = 1. - uv.x * 2.;
+        float total = LONG + TAU * uRadius, old = clamp(floor(uv.y * ${ALONG}. + .5) - 1. + uShift, 0., total / SPEED);
+        float far = old * SPEED, age = min(old, uNow), h = high(uv.x, age), x = 1. - uv.x * 2.;
         vAge = age; vAmp = h; vGap = 1. / (SPEED * 205.);
-        vX = vec4(uv.x, far, far / SPEED > uNow ? 0. : 1., 0.);
-        if (far < LONG) { float z = LONG - far; return vec3(x, h * ${TALL} * uHeight * mix(.12, 1., smoothstep(0., .9, z)) + .002, z); }
-        float a = (far - LONG) / uRadius, r = uRadius + h * ${WOUND} * uHeight * smoothstep(.02, .1, uRadius);
+        vX = vec4(uv.x, far, old > uNow ? 0. : 1., 0.);
+        if (far < LONG) { float z = LONG - far; return vec3(x, h * ${TALL} * uHeight * smoothstep(-.12, .9, z) * smoothstep(0., .1, z) + .002, z); }
+        float a = (far - LONG) / uRadius, r = uRadius + h * ${WOUND} * uHeight * smoothstep(.02, .1, uRadius) * smoothstep(0., .3, far - LONG);
         return vec3(x, uRadius - cos(a) * r, -sin(a) * r);
       }`,
       shade: `vec3 shade() {
@@ -74,7 +80,7 @@ export default reliefPicture({
         };
       },
       draw({ now, spectra, level, glow }) {
-        const { radius, turn } = rollAt(now, spectra.end), at = { uRadius: radius, uTurn: turn };
+        const { radius, turn } = rollAt(now, spectra.end), at = { uRadius: radius, uTurn: turn, uShift: now - Math.floor(now) };
         strip.show(at); ends.show(at, 2); rim.show(1, at);
         halo.show((.1 + .3 * level) * Math.min(1, glow)); pen.show();
       },

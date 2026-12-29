@@ -2,7 +2,7 @@
 // spectra, look at it through a camera that can be moved, and end on a view of the
 // whole mix.
 import { countLabel } from './mix-grid.js';
-import { levelAt, smooth } from './mix-model.js';
+import { bassAt, smooth } from './mix-model.js';
 import { createRelief } from './relief-engine.js';
 import { closing, spectraOf, viewOf } from './relief-model.js';
 
@@ -33,7 +33,7 @@ export const reliefPicture = ({ id, name, word, bloom = .5, create }) => ({
       const since = time - part.start, length = part.end - part.start;
       const state = {
         time, now, index, part, spectra, built, duration, count: spectra.parts.length, share: Math.max(0, Math.min(1, (now - part.g0) / (part.g1 - part.g0))),
-        since, end: closing(duration, time), level: levelAt(A, 0, time), glow: env.glow.level, drift: view.drift, rgb: env.palette.rgb,
+        since, end: closing(duration, time), level: bassAt(A, time), glow: env.glow.level, drift: view.drift, rgb: env.palette.rgb,
         // How visible the pen is: it leaves a track just before the next one starts.
         writing: (index ? smooth(since / .8) : 1) * (index < spectra.parts.length - 1 ? smooth((part.end - time) / .8) : 1),
         // Whatever starts with a track is over before the next one, however short it is.

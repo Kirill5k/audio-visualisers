@@ -4,7 +4,7 @@ import { clamp } from '../../atlas-suite/suite-dsp.js';
 import { createInk } from '../gpu-lines.js';
 import { FRAME, paintPen } from '../mix-frame.js';
 import { BAR, STEPS, blur, finale, gridOf, mixOf, oncePerMix, spanLabel } from '../mix-grid.js';
-import { levelAt, smooth, startedAt } from '../mix-model.js';
+import { bassAt, smooth, startedAt } from '../mix-model.js';
 
 const TAU = Math.PI * 2;
 const CX = 960, FOOT = 952, TALL = 826, TILT = .2;     // where the pot stands, its height, and how far it is seen from above
@@ -110,7 +110,7 @@ export default {
       }
       const guide = clamp((settings.gridOpacity ?? .24) / .24, 0, 2);
       if (settings.labels !== false) for (const { side, share, seen, wall, y, x } of s.names) p.line(CX + side * (pot.radiusAt(share) * s.size + 24), wall, x - side * 14, y, 1, c.guides, .42 * seen * guide);
-      paintPen(p, CX, s.y, glow, c.low, levelAt(A, 0, time));
+      paintPen(p, CX, s.y, glow, c.low, bassAt(A, time));
     }
 
     function write(s, { time, text, palette, clockEnd }) {
