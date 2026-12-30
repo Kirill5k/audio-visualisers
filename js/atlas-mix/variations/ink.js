@@ -142,7 +142,7 @@ function makeLine(A, mix, renderer) {
 }
 
 export default {
-  id: 'ink', name: 'Ink Atlas', names: 'row', patch: .9, shade: { top: 120, bottom: 120, strength: .9 },
+  id: 'ink', name: 'Ink Atlas', names: 'stack', patch: .9, shade: { top: 120, bottom: 170, strength: .9 },
   create({ renderer, lines }) {
     // The line as it has come to rest, and its newest part that the bass still moves.
     const settled = lines.strokes({

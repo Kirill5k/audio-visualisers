@@ -7,8 +7,8 @@ import { countLabel, gridOf, mixOf, oncePerMix } from '../mix-grid.js';
 import { bassAt, colourMixes, levelAt, smooth, startedAt } from '../mix-model.js';
 import { HALF, LIFT, cardOf, edgeAt, ridgesOf } from '../print-model.js';
 
-const CY = 517, SIZE = .95, CARD = { x: 936, y: 104, w: 870, h: 832 }, MIDDLE = CARD.x + CARD.w / 2, BESIDE = 462, ALONE = 960;
-const CLEAR = 26;                                      // kept free above the line with the times
+const CY = 493, SIZE = .895, CARD = { x: 936, y: 104, w: 870, h: 783 }, MIDDLE = CARD.x + CARD.w / 2, BESIDE = 462, ALONE = 960;
+const CLEAR = 26;                                      // kept free above the text at the bottom
 const COARSE = 3, SETTLE = 1.2;                        // points of a print to one on the card, and seconds a finished print takes to get there
 const LABELS = [18, 16, 14];                           // sizes the card's labels may have, the first that fits is taken
 
@@ -46,7 +46,7 @@ function makePrints(A, mix) {
 }
 
 export default {
-  id: 'print', name: 'Print Atlas', names: 'row', patch: 0,
+  id: 'print', name: 'Print Atlas', names: 'stack', patch: 0,
   create({ lines, board }) {
     // The print being made, and the last one on its way to the card.
     const [making, leaving] = [0, 1].map(() => lines.strokes({

@@ -12,7 +12,7 @@ import { NOTES, noteAt, soundOf } from '../sound-model.js';
 const TAU = Math.PI * 2;
 const TURNS = 2.1, GROWTH = 3;            // turns by the end of the mix, and how much wider each one is
 const TIGHT = Math.log(GROWTH) / TAU, WHOLE = TURNS * TAU;
-const RADIUS = 672, AIM = Math.PI * 1.04, CX = 1108, CY = 402;   // the mouth: how far out, and in which direction
+const RADIUS = 636, AIM = Math.PI * 1.04, CX = 1100, CY = 388;   // the mouth: how far out, and in which direction
 const BOW = .34, SLANT = .06;             // how far ribs bend and lean back
 const RIB_BARS = [.25, .5, 1, 2, 4, 8, 16, 32, 64], MOST_RIBS = 215, POINTS = 46, SPIRAL = 1800, UNBORN = -1.5 * TAU;
 const NUMBER = 18, BESIDE = 12;           // size of the track numbers, and how far from the shell they stand
@@ -42,7 +42,7 @@ function makeShell(A, mix) {
 }
 
 export default {
-  id: 'shell', name: 'Shell Atlas', names: 'row', patch: .85, floor: 909,
+  id: 'shell', name: 'Shell Atlas', names: 'stack', patch: .85, floor: 868,
   create({ settings, lines, board }) {
     const ear = createEar();
     const strokes = lines.strokes({

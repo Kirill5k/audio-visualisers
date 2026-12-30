@@ -7,27 +7,16 @@ const $ = id => document.getElementById(id);
 const TEXT_KEYS = ['durationSize', 'durationShift', 'numberSize', 'numberShift', 'nameSize', 'nameShift'];
 const AUTO_SIZE = 22;                     // where a slider stands while the size follows the setlist
 
-/** `names()` says where the playing track's number and name stand now (see textOf in
- * mix-frame.js), `readouts()` what the scene knows about the tempo. */
-export function connectMixControls(player, settings, { names, readouts }) {
-  const { bind } = player;
-
-  /** Shows a setting's value in its control. */
-  function put(key, value) {
-    const input = $(key);
-    if (input.type === 'checkbox') { input.checked = value; return; }
-    input.value = String(value);
-    if ($(key + 'Value')) $(key + 'Value').textContent = value + (input.dataset.suffix || '');
-  }
-
-  // ── Mix title and number ──────────────────────────────────────────────────
-  for (const key of ['mixTitle', 'mixNumber']) bind(key, 'input', event => {
+/** Wires the mix's title and number, and the buttons that fill a field with its
+ * example. `clear` empties both, for when the audio file they describe leaves. */
+export function connectMixTitles(player, settings) {
+  const { bind } = player, keys = ['mixTitle', 'mixNumber'];
+  for (const key of keys) bind(key, 'input', event => {
     if (player.locked) return;
     settings[key] = event.target.value;
     player.invalidate();
   });
 
-  // ── Examples ──────────────────────────────────────────────────────────────
   /** Puts the example a field shows while it is empty into that field. It is typed
    * in rather than set, so that undo brings back what it replaces. The field then
    * lets go of the keyboard, which the page's shortcuts need. */
@@ -40,7 +29,22 @@ export function connectMixControls(player, settings, { names, readouts }) {
     input.blur();
   }
 
-  for (const id of ['mixTitle', 'mixNumber', 'setlistInput']) bind(`${id}Example`, 'click', () => { if (!player.locked) useExample($(id)); });
+  for (const id of [...keys, 'setlistInput']) bind(`${id}Example`, 'click', () => { if (!player.locked) useExample($(id)); });
+  return { clear() { for (const key of keys) settings[key] = $(key).value = ''; } };
+}
+
+/** `names()` says where the playing track's number and name stand now (see textOf in
+ * mix-frame.js), `readouts()` what the scene knows about the tempo. */
+export function connectMixControls(player, settings, { names, readouts }) {
+  const { bind } = player, titles = connectMixTitles(player, settings);
+
+  /** Shows a setting's value in its control. */
+  function put(key, value) {
+    const input = $(key);
+    if (input.type === 'checkbox') { input.checked = value; return; }
+    input.value = String(value);
+    if ($(key + 'Value')) $(key + 'Value').textContent = value + (input.dataset.suffix || '');
+  }
 
   // ── Text ──────────────────────────────────────────────────────────────────
   /** Times look the same in every visualiser. Track numbers and names stand in
@@ -93,8 +97,8 @@ export function connectMixControls(player, settings, { names, readouts }) {
 
   /** The title, number and tempo describe the audio file that is leaving. */
   function clearMix() {
-    settings.mixTitle = settings.mixNumber = ''; settings.mixBpm = null;
-    for (const id of ['mixTitle', 'mixNumber', 'mixBpm']) $(id).value = '';
+    titles.clear();
+    settings.mixBpm = null; $('mixBpm').value = '';
     $('mixBpm').setAttribute('aria-invalid', 'false');
   }
 

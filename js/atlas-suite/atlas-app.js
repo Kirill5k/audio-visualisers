@@ -2,6 +2,7 @@ import { createSpectralPlayer } from '../terrain/spectral-player.js';
 import { PULSE_DEFAULT_BANDS, PULSE_FFT_SIZE, PULSE_SMOOTHING, validatePulseAnalysisOptions } from '../pulse/pulse-analysis-core.js';
 import { PULSE_TRACE_DEFAULTS, PULSE_CHARTS } from '../pulse/pulse-settings.js';
 import { ANALYSES, VARIATIONS } from './atlas-variations.js';
+import { connectMixTitles } from '../atlas-mix/mix-controls.js';
 import { createAtlasPage, COLORS } from './atlas-page.js';
 import { ZOOM_TIMING_DEFAULTS, zoomTiming } from './zoom-model.js';
 
@@ -11,7 +12,7 @@ const SCOPE_DEFAULTS = Object.freeze({ scopeWindow: 46, scopeTraces: 10, scopeAu
 // One settings object for every variation. Appearance, setlist and transport are
 // shared; the remaining keys belong to the variation named beside them.
 const settings = {
-  ...COLORS, gridOpacity: .24, labels: true, headers: true, sectionNumbers: true, markerSize: 10,
+  ...COLORS, gridOpacity: .24, labels: true, headers: true, sectionNumbers: true, markerSize: 10, mixTitle: '', mixNumber: '',
   // Pulse
   ...PULSE_TRACE_DEFAULTS,
   bands: PULSE_DEFAULT_BANDS.map(band => ({ ...band })), fftSize: PULSE_FFT_SIZE, smoothing: PULSE_SMOOTHING,
@@ -38,7 +39,7 @@ window.atlas = await createSpectralPlayer({
     'gridOpacity', 'labels', 'headers', 'zoomOverviewHeader', 'zoomBpmSync', 'sectionNumbers', 'markerSize'],
   quality: () => ({ ...VARIATIONS[settings.variation].quality?.(settings), reservedTextFraction: .25 }),
   extend(player) {
-    const { audio, bind } = player, shared = page.connect(player);
+    const { audio, bind } = player, shared = page.connect(player, { onClear: connectMixTitles(player, settings).clear });
     const bandNames = ['kick', 'snare', 'hats'];
     const analysisIds = [...bandNames.flatMap(name => [name + 'Min', name + 'Max']), 'fftSize', 'smoothing'];
 

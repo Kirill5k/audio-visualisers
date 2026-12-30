@@ -4,6 +4,7 @@ import { validatePulseAnalysisOptions } from '../pulse/pulse-analysis-core.js';
 import { createPhosphorAnalysis } from '../phosphor/phosphor-analysis.js';
 import { createPhosphorAtlasScene } from '../phosphor/phosphor-scene.js';
 import { PHOSPHOR_FFT_SIZE } from '../phosphor/phosphor-analysis-core.js';
+import { withTitles } from './atlas-titles.js';
 import { createSuiteAnalysis } from './suite-analysis.js';
 import { createSuiteScene } from './suite-scene.js';
 import { SUITE_FFT_SIZE, SUITE_FPS } from './suite-analysis-core.js';
@@ -29,24 +30,25 @@ export const ANALYSES = Object.freeze({
 /** A variation drawn by the shared suite scene from the shared suite analysis. */
 const suite = (module, name, eyebrow, summary) => ({
   name, title: module.name, eyebrow, summary, analysis: 'suite',
-  createScene: (stage, settings) => createSuiteScene(stage, settings, module),
+  createScene: withTitles((stage, settings) => createSuiteScene(stage, settings, module)),
   quality: () => ({ fftSize: SUITE_FFT_SIZE, frequencyBins: SUITE_FFT_SIZE / 2, rtaFftSize: 0, featureFps: SUITE_FPS }),
 });
 
 /** Every dashboard Atlas can show, in switcher order. Each keeps the Track
- * Overview and replaces the charts above it. */
+ * Overview and replaces the charts above it. The playing track and the mix's title
+ * stand below. */
 export const VARIATIONS = Object.freeze({
   pulse: {
     name: 'Pulse', title: 'Pulse Atlas', eyebrow: 'Rhythm / Energy / Motion',
     summary: 'Two charts of your choice: rhythm lanes, energy ribbons, timbre trail or activity strip.',
-    analysis: 'pulse', createScene: createPulseAtlasScene,
+    analysis: 'pulse', createScene: withTitles(createPulseAtlasScene),
     quality: settings => ({ fftSize: settings.fftSize, frequencyBins: settings.fftSize / 2, rtaFftSize: 0, bandCount: 3,
       rhythmHistorySeconds: settings.historySeconds, energyHistorySeconds: settings.historySeconds }),
   },
   phosphor: {
     name: 'Phosphor', title: 'Phosphor Atlas', eyebrow: 'Scope / Telemetry / Overview',
     summary: 'A bass-locked oscilloscope with fading afterimages and a wall of twelve telemetry tiles.',
-    analysis: 'phosphor', createScene: createPhosphorAtlasScene,
+    analysis: 'phosphor', createScene: withTitles(createPhosphorAtlasScene),
     quality: settings => ({ fftSize: PHOSPHOR_FFT_SIZE, frequencyBins: PHOSPHOR_FFT_SIZE / 2, rtaFftSize: 0,
       scopeWindowMs: settings.scopeWindow, sparklineSeconds: settings.sparkSeconds }),
   },

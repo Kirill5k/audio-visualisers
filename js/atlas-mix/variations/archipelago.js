@@ -104,7 +104,7 @@ export default reliefPicture({
         const { islands, middle, far } = built.chart, to = islands[index], from = islands[index - 1] || to, sailed = settled(SAIL), hop = Math.sin(Math.PI * sailed);
         return {
           at: [mixOf(mixOf(from[0], to[0], sailed), 0, end), .2 * (1 - end), mixOf(mixOf(from[1], to[1], sailed), middle, end)], distance: mixOf(6 * mixOf(from[2], to[2], sailed) + 4.5 * hop, far, end),
-          yaw: mode().sway * drift * Math.sin(time / 71) * (1 - end), pitch: mixOf(.56 + .22 * hop, .86, end), fov: 32, y: mixOf(560, 500, end),
+          yaw: mode().sway * drift * Math.sin(time / 71) * (1 - end), pitch: mixOf(.56 + .22 * hop, .86, end), fov: 32, y: mixOf(560, 462, end),
         };
       },
       draw({ now, index, part, settled, writing, built: { chart }, end, level, glow }) {

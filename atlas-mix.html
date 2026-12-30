@@ -35,7 +35,7 @@
       <div class="text-head"><label class="section-title" for="setlistInput">Setlist / track starts</label><button id="setlistInputExample" class="action glass example" type="button" aria-label="Use example setlist">Use example</button></div>
       <textarea id="setlistInput" rows="5" spellcheck="false" aria-describedby="setlistHint setlistStatus" placeholder="00:00 Opening track&#10;04:32 Next track"></textarea>
       <p id="setlistHint" class="hint">One track per line: MM:SS or HH:MM:SS, then the title. The titles, setlist and BPM belong to this audio file.</p>
-      <p class="hint" data-for="polaris">Write Artist - Title to put the artist on a line above the title.</p>
+      <p class="hint" data-for="ink shell polaris print reel bloom archipelago galaxy">Write Artist - Title to put the artist on a line above the title.</p>
       <p id="setlistStatus" class="hint" role="status" aria-live="polite">Paste a setlist to mark track starts.</p>
       <div class="control" data-for="seismic"><label class="control-head" for="markerSize"><span>Marker size</span><span id="markerSizeValue" class="value">10 px</span></label><input id="markerSize" type="range" min="4" max="24" step="1" value="10" data-suffix=" px"></div>
     </section>
@@ -49,7 +49,7 @@
       <div class="control"><label class="control-head" for="nameShift"><span>Track name baseline</span><span id="nameShiftValue" class="value">0 px</span></label><input id="nameShift" type="range" min="-60" max="60" step="1" value="0"></div>
       <button id="resetTextBtn" class="action glass reset" type="button">Reset text defaults</button>
       <p class="hint">Baselines move text up or down from its usual line.</p>
-      <p class="hint" data-for="polaris vessel rings seismic">Track numbers and names have sizes of their own here, as they stand elsewhere in the frame.</p>
+      <p class="hint" data-for="vessel rings seismic strata">Track numbers and names have sizes of their own here, as they stand elsewhere in the frame.</p>
     </section>
     <section class="section" data-for="ink shell polaris vessel print rings reel strata bloom archipelago galaxy">
       <div class="section-title">Glow</div>
@@ -110,6 +110,7 @@
       <label class="toggle-row" for="northernLights"><span>Northern lights</span><input id="northernLights" type="checkbox" checked></label>
       <div class="control"><label class="control-head" for="lightsLevel"><span>Brightness of the lights</span><span id="lightsLevelValue" class="value">100%</span></label><input id="lightsLevel" type="range" min="10" max="200" step="5" value="100" data-suffix="%"></div>
       <div class="control"><label class="control-head" for="skyTurn"><span>One turn of the sky</span><span id="skyTurnValue" class="value">5 min</span></label><input id="skyTurn" type="range" min="2" max="20" step="0.5" value="5" data-suffix=" min"></div>
+      <label class="toggle-row" for="straightTimeline"><span>Straight timeline</span><input id="straightTimeline" type="checkbox"></label>
       <button id="resetSkyBtn" class="action glass reset" type="button">Reset sky defaults</button>
       <p class="hint">The northern lights follow the bass. Every kick enters at the right and takes 25 seconds to cross the sky.</p>
     </section>
@@ -135,7 +136,7 @@
       <label class="color-row" for="colorMid"><span>Mid band · second accent</span><input id="colorMid" type="color" value="#e3ad73"></label>
       <label class="color-row" for="colorHigh"><span>High band</span><input id="colorHigh" type="color" value="#aaa3d7"></label>
       <label class="color-row" for="colorText"><span>Labels</span><input id="colorText" type="color" value="#eee9df"></label>
-      <label class="color-row" for="colorArtist" data-for="polaris"><span>Artist name</span><input id="colorArtist" type="color" value="#eee9df"></label>
+      <label class="color-row" for="colorArtist" data-for="ink shell polaris print reel bloom archipelago galaxy"><span>Artist name</span><input id="colorArtist" type="color" value="#eee9df"></label>
       <label class="color-row" for="colorTitle"><span>Mix title and number</span><input id="colorTitle" type="color" value="#eee9df"></label>
       <label class="color-row" for="colorTrace"><span>Bright traces</span><input id="colorTrace" type="color" value="#eee9df"></label>
       <label class="color-row" for="colorGuides"><span>Guides</span><input id="colorGuides" type="color" value="#8f999a"></label>

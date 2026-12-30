@@ -1,7 +1,8 @@
 // Polaris Atlas — the mix as a long exposure of a night sky that turns. Every star
 // is a note; its trail is how loud that note was, all through the mix. Whatever a
 // star plays runs back along its trail, and the bass drifts by as northern lights.
-// The ridge of the hills is the timeline, with a dot where each track starts.
+// The ridge of the hills is the timeline, with a dot where each track starts. It can
+// be made straight, which leaves the energy of the mix out of the picture.
 import { clamp } from '../../atlas-suite/suite-dsp.js';
 import { createInk } from '../gpu-lines.js';
 import { HEARD, createEar, quiet } from '../gpu-sound.js';
@@ -9,7 +10,7 @@ import { paintPen } from '../mix-frame.js';
 import { fewestBars, gridOf, mixOf, oncePerMix, randomFrom, stretchesOf } from '../mix-grid.js';
 import { POLARIS_DEFAULTS, bassAt, blend, smooth } from '../mix-model.js';
 import { createNorthernLights } from '../northern-lights.js';
-import { BASE, HILL, hillsOf, laidAt, meteorsOf, placeOnRidge, stopsOf } from '../sky-model.js';
+import { BASE, HILL, hillsOf, laidAt, meteorsOf, placeOnRidge, plainOf, stopsOf } from '../sky-model.js';
 import { NOTES, soundOf } from '../sound-model.js';
 
 const TAU = Math.PI * 2;
@@ -46,8 +47,8 @@ function makeSky(A, mix) {
     });
     heads.add(radius, angle, pitch, 0, shares, .5 + .5 * big, 0, true, .35 + .65 * big);
   }
-  const hills = hillsOf(grid);
-  return { grid, knots: knots.length, hills, stops: stopsOf(grid, hills), meteors: meteorsOf(grid, POLE), trails: trails.finish(), heads: heads.finish() };
+  const [hilly, plain] = [hillsOf(grid), plainOf()].map(land => ({ ...land, stops: stopsOf(grid, land) }));
+  return { grid, knots: knots.length, hilly, plain, meteors: meteorsOf(grid, POLE), trails: trails.finish(), heads: heads.finish() };
 }
 
 export default {
@@ -117,22 +118,22 @@ export default {
       if (glow.level > 0) { p.glow(true); p.bloom(...POLE, 24 + 26 * s.level, c.text, .5 * Math.min(1, glow.level)); p.glow(false); }
       p.disk(...POLE, 2.8 + 1.4 * s.level, [1, 1, 1], .95);
       paintMeteors(p, time, c, glow);
-      const { xs, ys } = sky.hills, { x, y } = placeOnRidge(sky.hills, time, duration);
+      const straight = Boolean(settings.straightTimeline), land = straight ? sky.plain : sky.hilly, { xs, ys } = land, { x, y } = placeOnRidge(land, time, duration);
       p.area(xs, ys, 0, HILL, 1080, [0, 0, 0]);
       p.polyline(xs, ys, 0, HILL, 1.6, c.guides, .6);
       p.clip(0, 0, x, 1080); p.polyline(xs, ys, 0, HILL, 2.2, c.low); p.unclip();
       // Tracks already reached wear their own colour, as the stops in Redeye do.
-      for (const stop of sky.stops) {
+      for (const stop of land.stops) {
         const reached = stop.start <= time;
         p.disk(stop.x, stop.y, reached ? 4.6 : 3.4, reached ? blend(stop.shares, [c.low, c.mid, c.high]) : c.guides, reached ? 1 : .9);
       }
-      paintPen(p, x, y - 3, glow, c.low, s.level);
+      paintPen(p, x, straight ? y : y - 3, glow, c.low, s.level);
     }
 
     return {
       update, paint, dispose() { clear(); ear.dispose(); lights.dispose(); },
       meta: () => `${STARS} STARS  ·  ONE NOTE EACH`,
-      info: s => s.idle ? { idle: true } : { stars: STARS, knots: sky.knots, points: sky.trails.count, stops: sky.stops.length, meteors: sky.meteors.length },
+      info: s => s.idle ? { idle: true } : { stars: STARS, knots: sky.knots, points: sky.trails.count, stops: sky.hilly.stops.length, meteors: sky.meteors.length },
     };
   },
 };

@@ -3,7 +3,7 @@ import test from 'node:test';
 import { GRID_ROWS } from '../js/atlas-suite/suite-analysis-core.js';
 import { gridOf } from '../js/atlas-mix/mix-grid.js';
 import { pagesOf } from '../js/atlas-mix/mix-model.js';
-import { HILL, SWEEP, hillsOf, laidAt, meteorsOf, ridgeAt, stopsOf } from '../js/atlas-mix/sky-model.js';
+import { HILL, SWEEP, hillsOf, laidAt, meteorsOf, plainOf, ridgeAt, stopsOf } from '../js/atlas-mix/sky-model.js';
 import { LONG, MARKS, MEMORY, NOTES, PARTS, noteAt, notesAt, partsBack, soundOf } from '../js/atlas-mix/sound-model.js';
 
 const close = (actual, expected, tolerance, message = 'value') =>
@@ -102,6 +102,13 @@ test('every track has a stop on the ridge where it starts', () => {
   assert.ok(stops.every(({ x, y }) => y === ridgeAt(hills, x)), 'on the line itself');
   close(ridgeAt(hills, hills.xs[200]), hills.ys[200], 1e-3, 'the ridge at one of its points');
   assert.ok(Number.isFinite(ridgeAt(hills, 0)) && Number.isFinite(ridgeAt(hills, 1920)), 'to both edges of the frame');
+});
+
+test('a straight timeline keeps every stop at its time, clear of the text below', () => {
+  const A = mixOfTracks(TRACKS), grid = gridOf(A, pages(A)), plain = plainOf(), stops = stopsOf(grid, plain);
+  assert.deepEqual(stops.map(({ x }) => x), stopsOf(grid, hillsOf(grid)).map(({ x }) => x));
+  assert.equal(new Set([...plain.ys, ...stops.map(({ y }) => y)]).size, 1, 'all on one level');
+  assert.ok(plain.ys[0] < 893, 'no lower than the foot of the hills');
 });
 
 test('an intro has no stop, and neither has a mix without a setlist', () => {

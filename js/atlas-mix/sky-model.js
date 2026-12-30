@@ -47,6 +47,9 @@ export function hillsOf(grid) {
   }
   return { xs, ys };
 }
+const LEVEL = BASE - 42;                  // where the ground lies without hills
+/** Ground without hills, for a straight timeline. */
+export const plainOf = () => ({ xs: Float32Array.from({ length: HILL }, (_, i) => i / (HILL - 1) * 1920), ys: new Float32Array(HILL).fill(LEVEL) });
 /** Height of the ridge at `x`, on the line drawn between the points of the hills. */
 export function ridgeAt({ ys }, x) {
   const at = clamp(x / 1920) * (HILL - 1), slot = Math.min(HILL - 2, Math.floor(at));

@@ -22,7 +22,7 @@ const PLACE = `
 `;
 
 export default reliefPicture({
-  id: 'strata', name: 'Strata Atlas', word: 'LAYER', bloom: .45,
+  id: 'strata', name: 'Strata Atlas', names: 'row', word: 'LAYER', bloom: .45,
   create(relief, { settings, board }) {
     const declare = 'uniform sampler2DArray uTops; uniform float uPen, uFirst, uThin, uRise; uniform int uPart;', place = PLACE, now = relief.settling(.16), before = relief.settling(.16);
     const values = { uTops: null, uPen: 0, uFirst: 0, uThin: 1, uRise: 1, uPart: 0 };

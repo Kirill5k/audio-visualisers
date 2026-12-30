@@ -654,7 +654,7 @@ export function createPulseAtlasScene(stage, settings = {}) {
   resize(stage.clientWidth || 1920, stage.clientHeight || 1080);
   minimap.setPeaks(new Float32Array(1));
   return {
-    canvas: renderer.domElement, resize, render, setHistoryFrames, resetHistory, dispose,
+    renderer, canvas: renderer.domElement, resize, render, setHistoryFrames, resetHistory, dispose,
     setOverview(peaks, rmsPeaks) { minimap.setPeaks(peaks, rmsPeaks); for (const layer of layers) layer.key = ''; },
     setSampleRate(value) { if (Number.isFinite(value) && value > 0) sampleRate = value; },
     getInfo: () => ({

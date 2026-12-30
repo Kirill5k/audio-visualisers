@@ -24,3 +24,15 @@ body.atlas-suite {
 .atlas-suite .band-actions button { flex: 1; padding: 8px 9px; font-size: 10px; }
 .atlas-suite #bandStatus[data-invalid="true"] { color: var(--danger); }
 .atlas-suite #zoomBpm[aria-invalid="true"], .atlas-suite #zoomBeatOffset[aria-invalid="true"] { border-color: var(--danger); }
+.atlas-suite .text-row { margin-top: 12px; }
+.atlas-suite .text-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 7px; color: #bbc3c0; font-size: 11px; }
+.atlas-suite .text-head .section-title { margin: 0; }
+.atlas-suite .example { flex: none; min-height: 24px; padding: 0 9px; border-radius: 6px; font-size: 10px; }
+.atlas-suite .text-row input { width: 100%; padding: 8px 9px; text-overflow: ellipsis; border: 1px solid var(--edge); border-radius: 5px; outline: none; background: var(--atlas-black); color: var(--ink); font: 11px/1.4 "Inter", sans-serif; }
+.atlas-suite .text-row input:focus { border-color: rgba(218, 229, 225, .48); }
+.atlas-suite .text-row input::placeholder { color: color-mix(in srgb, var(--atlas-silver) 65%, transparent); }
+
+/* The playback bar lies over the text at the bottom of the frame. It steps aside while
+   that text is being set, and comes back when the pointer is on it. */
+.atlas-suite :is(#timeline, #readout) { transition: opacity 200ms ease; }
+.atlas-suite:has(.frame-text:hover, .frame-text :focus-visible) :is(#timeline, #readout):not(:hover, :focus-within) { opacity: 0; transition-delay: 150ms; }

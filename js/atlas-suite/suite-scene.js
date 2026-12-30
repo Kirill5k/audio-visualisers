@@ -167,7 +167,7 @@ export function createSuiteScene(stage, settings, variation) {
   resize(stage.clientWidth || 1920, stage.clientHeight || 1080);
   minimap.setPeaks(new Float32Array(1));
   return {
-    canvas: renderer.domElement, resize, render, dispose,
+    renderer, canvas: renderer.domElement, resize, render, dispose,
     // The variations read the whole-track model at the playback time, so there
     // is no scrolling history to feed or clear.
     setHistoryFrames() {}, resetHistory() {},

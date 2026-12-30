@@ -1,12 +1,17 @@
 // What the 3D visualisers of Atlas Mix have in common: they follow the mix in
 // spectra, look at it through a camera that can be moved, and end on a view of the
 // whole mix.
-import { countLabel } from './mix-grid.js';
+import { H, W } from '../atlas-suite/suite-draw.js';
+import { countLabel, mixOf } from './mix-grid.js';
 import { bassAt, smooth } from './mix-model.js';
 import { createRelief } from './relief-engine.js';
 import { closing, spectraOf, viewOf } from './relief-model.js';
 
-/** `word` is what the picture calls a track. `create(relief, tools)` gives:
+const DEGREES = 180 / Math.PI;
+const ROOM = { share: .945, top: 88 };     // how large pictures are above a stack, and the height that stays in place
+
+/** `word` is what the picture calls a track, and `names` where the playing one's name
+ * stands (see mix-scene.js). `create(relief, tools)` gives:
  * - `prepare(spectra, env)`: what the picture builds once for a mix; its `extra`
  *   gives every track four numbers for the shaders;
  * - `camera(state)`: where the picture is seen from (see `look` in the engine);
@@ -14,17 +19,23 @@ import { closing, spectraOf, viewOf } from './relief-model.js';
  * - `rest(line)`: draws the empty picture, with lines through points in space;
  * - `paint(painter, state, env)`: lines of its own in the 1920 × 1080 frame;
  * - `write(state, env)` and `note(state)`: text of its own, and in the header. */
-export const reliefPicture = ({ id, name, word, bloom = .5, create }) => ({
-  id, name, names: 'row', solid: true,
+export const reliefPicture = ({ id, name, word, names = 'stack', bloom = .5, create }) => ({
+  id, name, names, solid: true,
   create({ settings, renderer, scene, board }) {
     const relief = createRelief({ renderer, scene }), picture = create(relief, { settings, board });
     let built = null;
+
+    /** Points the camera. Above the two lines of a stack the picture is smaller. */
+    function look(from, view) {
+      const share = names === 'stack' ? ROOM.share : 1, { x = W / 2, y = H / 2, fov } = from;
+      relief.look({ ...from, x: mixOf(W / 2, x, share), y: mixOf(ROOM.top, y, share), fov: 2 * DEGREES * Math.atan(Math.tan(fov / 2 / DEGREES) / share) }, view);
+    }
 
     function update(env) {
       const { A, time, duration, mix } = env, view = viewOf(settings, id);
       if (!A) {
         relief.unload(); relief.hide(); built = null;
-        relief.look(picture.camera({ time: 0, now: 0, index: 0, share: 0, end: 0, count: 20, drift: 0, rest: true }), view);
+        look(picture.camera({ time: 0, now: 0, index: 0, share: 0, end: 0, count: 20, drift: 0, rest: true }), view);
         return { idle: true };
       }
       const spectra = spectraOf(A, mix);
@@ -39,7 +50,7 @@ export const reliefPicture = ({ id, name, word, bloom = .5, create }) => ({
         // Whatever starts with a track is over before the next one, however short it is.
         settled: seconds => index ? smooth(since / Math.max(.01, Math.min(seconds, length * .8))) : 1,
       };
-      relief.look(picture.camera(state), view);
+      look(picture.camera(state), view);
       relief.begin(env, now, index - 1 + state.settled(2));
       picture.draw(state);
       relief.render(env, bloom);
