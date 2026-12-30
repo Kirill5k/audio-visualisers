@@ -16,6 +16,9 @@ const RANGE = 107, QUIETEST = 8;          // of the analysis's bytes: 42 dB, and
 
 export const RELIEF_DEFAULTS = Object.freeze({ reliefHeight: 100, reliefLines: 100 });
 export const STAR_DEFAULTS = Object.freeze({ starSize: 100, starLight: 100 });
+/** `islandTurns`: whether an island turns under the waveform of Archipelago, or the
+ * waveform goes round the island. */
+export const ISLAND_DEFAULTS = Object.freeze({ islandTurns: true });
 export const LAYER_DEFAULTS = Object.freeze({ layerNames: true, layerNameSize: 15 });
 export const VIEW_DEFAULTS = Object.freeze({ turn: 0, tilt: 0, zoom: 100, drift: 100 });
 export const VIEW_RANGES = Object.freeze({ turn: [-180, 180], tilt: [-60, 60], zoom: [50, 200], drift: [0, 300] });

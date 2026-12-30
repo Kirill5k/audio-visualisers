@@ -6,7 +6,8 @@ import { createPainter } from '../atlas-suite/suite-painter.js';
 import { createDraw, resolvePalette, spaced, W, H } from '../atlas-suite/suite-draw.js';
 import { clamp } from '../atlas-suite/suite-dsp.js';
 import { createLineEngine } from './gpu-lines.js';
-import { FRAME, TITLE_STYLE, glowOf, middleRow, patchAt, shortTime, textOf, textTop } from './mix-frame.js';
+import { animatedTrackText, sampleTrackTransition, splitTrackTitle } from '../setlist/setlist-model.js';
+import { FRAME, STACK, TITLE_STYLE, glowOf, middleRow, patchAt, shortTime, stackLines, textOf, textTop } from './mix-frame.js';
 import { bassAt, pagesOf, smooth, startedAt } from './mix-model.js';
 import { createTextBoard } from './mix-text.js';
 
@@ -19,11 +20,15 @@ const REVEAL = .8;                        // seconds a new track's name takes to
  * - `paint(painter, state, env)`: draws what moves, above the lines;
  * - `write(state, env)`: places its own text on the board;
  * - `meta(state, env)`: the description on the right of the header;
+ * - `numberColor(state, env)`: a colour for the playing track's number, if not the
+ *   first accent;
  * - `layers`: canvases for what seldom changes (see label-layers.js).
  * Any moment can be asked for in any order, and always looks the same.
  *
  * `names` says where the playing track's number and name stand: 'row' puts them
- * in the middle, between the times; anything else leaves them to the visualiser.
+ * in the middle, between the times. 'stack' puts a large number beside the artist
+ * and title above the mix title, and both times on the right. Anything else leaves
+ * them to the visualiser.
  * `patch` is how much the picture is darkened behind text, and `floor` how far
  * down it reaches, for one that leaves the text at the bottom clear. */
 export function createMixScene(stage, settings, variation) {
@@ -75,13 +80,20 @@ export function createMixScene(stage, settings, variation) {
     }
 
     // The times, and between them the track that is playing.
-    const clock = { size: text.duration.size, color: palette.text }, clockY = FRAME.now - text.duration.shift;
-    const elapsed = shortTime(time, { forceHours: duration >= 3600 }), remaining = `−${shortTime(duration - time, { forceHours: duration >= 3600 })}`;
-    put(elapsed, FRAME.left, clockY, clock);
-    put(remaining, FRAME.right, clockY, { ...clock, align: 'right' });
+    const stacked = variation.names === 'stack', clock = { size: text.duration.size, color: palette.text }, clockY = FRAME.now - text.duration.shift;
+    const elapsed = shortTime(time, { forceHours: duration >= 3600 }), remaining = settings.remainingTime === false ? '' : `−${shortTime(duration - time, { forceHours: duration >= 3600 })}`;
+    if (stacked) {
+      const lines = stackLines(text);
+      put(elapsed, FRAME.right, lines.elapsed, { ...clock, align: 'right' });
+      put(remaining, FRAME.right, lines.remaining, { ...clock, align: 'right' });
+      if (env.mix?.titled) writeStack(env, put);
+    } else {
+      put(elapsed, FRAME.left, clockY, clock);
+      put(remaining, FRAME.right, clockY, { ...clock, align: 'right' });
+    }
     if (variation.names === 'row' && chapter?.number) {
       const since = time - chapter.start, alpha = smooth(since / REVEAL), number = String(chapter.number).padStart(2, '0');
-      const numberStyle = { size: text.number.size, color: palette.low, alpha }, nameStyle = { size: text.name.size, color: palette.text, alpha }, nameY = FRAME.now - text.name.shift;
+      const numberStyle = { size: text.number.size, color: instance.numberColor?.(frame, env) ?? palette.low, alpha }, nameStyle = { size: text.name.size, color: palette.text, alpha }, nameY = FRAME.now - text.name.shift;
       const { numberX, nameX, room } = middleRow(board.measure(number, numberStyle), .8 * Math.max(numberStyle.size, nameStyle.size), board.measure(chapter.title, nameStyle), env.clockEnd);
       put(number, numberX, FRAME.now - text.number.shift, numberStyle);
       board.running(chapter.title, nameX, nameY, room, since, { ...nameStyle, patch: patchAt(variation, nameY, nameStyle.size) });
@@ -91,6 +103,23 @@ export function createMixScene(stage, settings, variation) {
     put(number, FRAME.right, FRAME.title, { ...style, align: 'right' });
     const room = FRAME.right - FRAME.left - (number ? board.measure(number, style) + 48 : 0);
     put(board.fit(title, room, style), FRAME.left, FRAME.title, style);
+  }
+
+  /** The playing track above the mix title. Its artist and title are written and
+   * erased around every track start, and its number changes right on it, as in
+   * Setlist Atlas. */
+  function writeStack({ time, mix, palette, text, clockEnd }, put) {
+    const tracks = mix.chapters.filter(chapter => chapter.number).map(({ start, title }) => ({ time: start, title }));
+    const change = sampleTrackTransition(tracks, time), track = tracks[change.activeIndex];
+    if (!track) return;
+    const number = String(change.activeIndex + 1).padStart(2, '0'), numberStyle = { size: text.number.size, weight: STACK.numberWeight, color: palette.text }, nameStyle = { size: text.name.size, weight: STACK.nameWeight };
+    // Digits differ in width. The names start beside the widest number there can be,
+    // so they stand in the same place for every track.
+    const widest = '0'.repeat(Math.max(2, String(mix.tracks).length)), nameX = FRAME.left - board.inset(widest, numberStyle) + board.measure(widest, numberStyle) + STACK.gap * numberStyle.size;
+    const { artist, title } = splitTrackTitle(track.title), room = Math.max(1, clockEnd.right - STACK.clear - nameX), lines = stackLines(text, Boolean(artist));
+    const write = (name, y, color) => put(animatedTrackText(board.fit(name, room, nameStyle), change), nameX, y, { ...nameStyle, color });
+    put(number, FRAME.left - board.inset(number, numberStyle), lines.number, numberStyle);
+    write(artist, lines.artist, palette.artist); write(title, lines.title, palette.text);
   }
 
   function render({ time = 0, analysis = null } = {}) {
@@ -106,7 +135,7 @@ export function createMixScene(stage, settings, variation) {
     const digits = shortTime(duration).replace(/\d/g, '0'), clock = { size: text.duration.size };
     const clockEnd = { left: FRAME.left + board.measure(digits, clock), right: FRAME.right - board.measure(`−${digits}`, clock) };
     const env = {
-      A, time: now, duration, mix, scale, glow, text, clockEnd, textTop: textTop(text, variation.names === 'row' && mix?.titled), settings, palette: state.palette,
+      A, time: now, duration, mix, scale, glow, text, clockEnd, textTop: variation.names === 'stack' ? stackLines(text).top : textTop(text, variation.names === 'row' && mix?.titled), settings, palette: state.palette,
       chapter: mix && mix.chapters[startedAt(mix.chapters, now)], page: mix && mix.pages[startedAt(mix.pages, now)],
     };
     lines.begin({ width: deviceWidth, height: deviceHeight, scale, time: now, palette: state.palette, pulse: A ? glow.level : 0, level: ago => bassAt(A, now - ago) });

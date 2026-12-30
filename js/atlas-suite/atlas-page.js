@@ -6,10 +6,10 @@ import { createAnalysisPool, createAtlasAnalysis } from './atlas-analysis.js';
 import { createAtlasScene } from './atlas-scene.js';
 
 const $ = id => document.getElementById(id);
-// Bright traces and the mix title have pickers of their own, but every preset
-// gives them the colour of its labels.
+// Bright traces, the mix title and the artist have pickers of their own, but every
+// preset gives them the colour of its labels.
 const COLOR_PRESETS = Object.fromEntries(Object.entries(PULSE_COLOR_PRESETS).map(([id, { name, colors }]) => [id, {
-  name, colors: { ...colors, colorTrace: colors.colorText, colorTitle: colors.colorText },
+  name, colors: { ...colors, colorTrace: colors.colorText, colorTitle: colors.colorText, colorArtist: colors.colorText },
 }]));
 export const COLORS = COLOR_PRESETS.atlas.colors;
 // The number row, from left to right, picks the variations in switcher order.
@@ -26,7 +26,7 @@ export function createAtlasPage({ name, settings, variations, analyses, onShow =
     const id = decodeURIComponent(location.hash.slice(1)).toLowerCase();
     return Object.hasOwn(variations, id) ? id : null;
   };
-  let scene = null, setlist = parseSetlist('');
+  let scene = null;
   // The variation a running switch is moving to. It takes over the stage only
   // once its analysis of the loaded track is ready.
   let pending = null;
@@ -112,51 +112,8 @@ export function createAtlasPage({ name, settings, variations, analyses, onShow =
       if (id && id !== settings.variation) press(id);
     });
 
-    // ── Colours ─────────────────────────────────────────────────────────────
-    function applyColors(colors) {
-      for (const [key, value] of Object.entries(colors)) {
-        settings[key] = value;
-        if ($(key)) $(key).value = value;   // only Atlas Mix has a mix title
-      }
-      $('colorPreset').value = Object.entries(COLOR_PRESETS).find(([, preset]) =>
-        Object.entries(preset.colors).every(([key, value]) => String(settings[key]).toLowerCase() === value.toLowerCase()))?.[0] || 'custom';
-      document.body.style.setProperty('--accent', settings.colorLow);
-      player.invalidate();
-    }
-
-    $('colorPreset').prepend(...Object.entries(COLOR_PRESETS).map(([id, { name }]) => new Option(name, id)));
-    bind('colorPreset', 'change', event => {
-      if (!player.locked && COLOR_PRESETS[event.target.value]) applyColors(COLOR_PRESETS[event.target.value].colors);
-    });
-    for (const key of Object.keys(COLORS)) bind(key, 'input', event => {
-      if (!player.locked) applyColors({ [key]: event.target.value });
-    });
-    bind('resetColorsBtn', 'click', () => {
-      if (player.locked) return;
-      applyColors(COLORS);
-    });
-
-    // ── Setlist ─────────────────────────────────────────────────────────────
-    function updateSetlist({ clear = false } = {}) {
-      const input = $('setlistInput');
-      if (clear) { input.value = ''; onClear(); }
-      setlist = parseSetlist(input.value, { duration: audio.hasAudio ? audio.duration : Infinity });
-      settings.setlist = setlist.entries;
-      const count = settings.setlist.length;
-      const ignored = setlist.errors.length + setlist.outOfRange.length;
-      const lines = [];
-      if (!input.value.trim()) lines.push('Paste a setlist to mark track starts.');
-      else {
-        lines.push(`${count} track ${count === 1 ? 'marker' : 'markers'}${audio.hasAudio ? '' : ' ready for an audio file'}.${ignored ? ` ${ignored} ${ignored === 1 ? 'row' : 'rows'} ignored.` : ''}`);
-        for (const error of setlist.errors.slice(0, 3)) lines.push(`Line ${error.line}: ${error.message}`);
-        if (setlist.errors.length > 3) lines.push(`${setlist.errors.length - 3} more invalid rows.`);
-        if (setlist.outOfRange.length) lines.push('Starts at or beyond the audio duration are ignored.');
-      }
-      $('setlistStatus').textContent = lines.join('\n');
-      player.invalidate();
-    }
-
-    bind('setlistInput', 'input', () => { if (!player.locked) updateSetlist(); });
+    connectColors(player, settings);
+    const { updateSetlist, getSetlist } = connectSetlist(player, settings, { onClear });
 
     return {
       switchVariation, updateSetlist,
@@ -166,11 +123,7 @@ export function createAtlasPage({ name, settings, variations, analyses, onShow =
         variation: settings.variation,
         variations: ids.map(id => ({ id, name: variations[id].name, title: variations[id].title, analysis: variations[id].analysis })),
         analyses: pool.getInfo(),
-        setlist: {
-          entries: setlist.entries.map(entry => ({ ...entry })),
-          errors: setlist.errors.map(entry => ({ ...entry })),
-          outOfRange: setlist.outOfRange.map(entry => ({ ...entry })),
-        },
+        setlist: getSetlist(),
       }),
     };
   }
@@ -189,5 +142,66 @@ export function createAtlasPage({ name, settings, variations, analyses, onShow =
     },
     connect, syncVariation,
     get scene() { return scene; },
+  };
+}
+
+/** Wires the colour pickers and presets. */
+export function connectColors(player, settings) {
+  const { bind } = player;
+  function applyColors(colors) {
+    for (const [key, value] of Object.entries(colors)) {
+      settings[key] = value;
+      if ($(key)) $(key).value = value;   // not every page shows every colour
+    }
+    $('colorPreset').value = Object.entries(COLOR_PRESETS).find(([, preset]) =>
+      Object.entries(preset.colors).every(([key, value]) => String(settings[key]).toLowerCase() === value.toLowerCase()))?.[0] || 'custom';
+    document.body.style.setProperty('--accent', settings.colorLow);
+    player.invalidate();
+  }
+
+  $('colorPreset').prepend(...Object.entries(COLOR_PRESETS).map(([id, { name }]) => new Option(name, id)));
+  bind('colorPreset', 'change', event => {
+    if (!player.locked && COLOR_PRESETS[event.target.value]) applyColors(COLOR_PRESETS[event.target.value].colors);
+  });
+  for (const key of Object.keys(COLORS)) bind(key, 'input', event => {
+    if (!player.locked) applyColors({ [key]: event.target.value });
+  });
+  bind('resetColorsBtn', 'click', () => {
+    if (player.locked) return;
+    applyColors(COLORS);
+  });
+}
+
+/** Wires the setlist, whose track starts are kept in `settings.setlist`. `onClear`
+ * runs when the audio file it was filled in for leaves. */
+export function connectSetlist(player, settings, { onClear = () => {} } = {}) {
+  const { audio, bind } = player;
+  let setlist = parseSetlist('');
+  function updateSetlist({ clear = false } = {}) {
+    const input = $('setlistInput');
+    if (clear) { input.value = ''; onClear(); }
+    setlist = parseSetlist(input.value, { duration: audio.hasAudio ? audio.duration : Infinity });
+    settings.setlist = setlist.entries;
+    const count = settings.setlist.length;
+    const ignored = setlist.errors.length + setlist.outOfRange.length;
+    const lines = [];
+    if (!input.value.trim()) lines.push('Paste a setlist to mark track starts.');
+    else {
+      lines.push(`${count} track ${count === 1 ? 'marker' : 'markers'}${audio.hasAudio ? '' : ' ready for an audio file'}.${ignored ? ` ${ignored} ${ignored === 1 ? 'row' : 'rows'} ignored.` : ''}`);
+      for (const error of setlist.errors.slice(0, 3)) lines.push(`Line ${error.line}: ${error.message}`);
+      if (setlist.errors.length > 3) lines.push(`${setlist.errors.length - 3} more invalid rows.`);
+      if (setlist.outOfRange.length) lines.push('Starts at or beyond the audio duration are ignored.');
+    }
+    $('setlistStatus').textContent = lines.join('\n');
+    player.invalidate();
+  }
+  bind('setlistInput', 'input', () => { if (!player.locked) updateSetlist(); });
+  return {
+    updateSetlist,
+    getSetlist: () => ({
+      entries: setlist.entries.map(entry => ({ ...entry })),
+      errors: setlist.errors.map(entry => ({ ...entry })),
+      outOfRange: setlist.outOfRange.map(entry => ({ ...entry })),
+    }),
   };
 }

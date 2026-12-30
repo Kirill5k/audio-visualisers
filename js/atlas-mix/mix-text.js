@@ -26,6 +26,13 @@ export function createTextBoard(scene) {
     return ruler.measureText(label).width - (label ? style.spacing || 0 : 0);
   }
 
+  /** Empty space before a label's first letter, which large text has to give up to
+   * stand on a margin with small text. */
+  function inset(label, style) {
+    setFont(ruler, style);
+    return label ? -ruler.measureText(label).actualBoundingBoxLeft : 0;
+  }
+
   function labelOf(text, style) {
     const { size, color, weight = 500, spacing = 0 } = style, key = `${text}\u0001${color}|${size}|${weight}|${spacing}`;
     let label = labels.get(key);
@@ -143,7 +150,7 @@ export function createTextBoard(scene) {
   }
 
   return {
-    measure, fit, text, running, patch,
+    measure, inset, fit, text, running, patch,
     /** Starts a frame. `pixels` is device pixels per design unit. */
     begin(width, height, pixels) {
       if (pixels !== scale) { for (const label of labels.values()) label.texture.dispose(); labels.clear(); }

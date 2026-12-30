@@ -7,7 +7,9 @@ import { once } from '../atlas-suite/suite-model.js';
 
 export const SEISMIC_DEFAULTS = Object.freeze({ seismicSize: 54, seismicThickness: 2.5, seismicGlow: .3, seismicDot: 7, seismicFixed: false, seismicBars: 16 });
 export const RINGS_DEFAULTS = Object.freeze({ ringSize: 100 });
-export const SHELL_DEFAULTS = Object.freeze({ shellNumbers: true });
+export const SHELL_DEFAULTS = Object.freeze({ shellNumbers: true, shellRibs: 100 });
+/** `skyTurn`: minutes the sky takes to go round once. */
+export const POLARIS_DEFAULTS = Object.freeze({ northernLights: true, lightsLevel: 100, skyTurn: 5 });
 export const BPM_RANGE = Object.freeze({ min: 20, max: 400 });
 
 const BANDS = 3;

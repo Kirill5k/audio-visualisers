@@ -32,11 +32,12 @@ export function glowOf(settings) {
 
 /** Sizes in pixels and baselines as pixels above where the layout puts them. The
  * time is the same everywhere. Track numbers and names are kept separately for
- * each place they can stand in: a `row` between the times, or a layout of the
- * visualiser's own. A size of null follows the length of the setlist. */
+ * each place they can stand in: a `row` between the times, a `stack` of a large
+ * number beside two lines at the left margin, or a layout of the visualiser's own. A size of null follows the length of the setlist. */
 export const TEXT_DEFAULTS = Object.freeze({
   duration: Object.freeze({ durationSize: 21, durationShift: 0 }),
   row: Object.freeze({ numberSize: 21, numberShift: 0, nameSize: 21, nameShift: 0 }),
+  stack: Object.freeze({ numberSize: 87, numberShift: 0, nameSize: 30, nameShift: 0 }),
   vessel: Object.freeze({ numberSize: 18, numberShift: 0, nameSize: 18, nameShift: 0 }),
   rings: Object.freeze({ numberSize: null, numberShift: 0, nameSize: null, nameShift: 0 }),
   seismic: Object.freeze({ numberSize: 31, numberShift: 0, nameSize: 31, nameShift: 0 }),
@@ -75,6 +76,28 @@ export function middleRow(number, gap, name, clockEnd) {
   const most = 2 * (Math.min(FRAME.middle - clockEnd.left, clockEnd.right - FRAME.middle) - 48);
   const numberX = FRAME.middle - Math.min(most, number + gap + name) / 2;
   return { numberX, nameX: numberX + number + gap, room: most - number - gap };
+}
+
+// ── Stack ────────────────────────────────────────────────────────────────────
+
+/** The playing track as Setlist Atlas shows it: a large, light number beside the
+ * artist and, below, the title. It stands at the left margin, above the mix title,
+ * and the times stand level with its two lines at the right margin. */
+export const STACK = Object.freeze({ leading: 1.4, gap: .17, clear: 48, numberWeight: 400, nameWeight: 450 });
+
+/** Baselines of a stack and of the times beside it, and the highest point of them
+ * all. The lower line is the usual one of the times, and larger text grows up from
+ * it, away from the mix title. At the usual sizes the number is as tall as the two
+ * lines together. A title without an artist stands beside the middle of the number. */
+export function stackLines({ duration, number, name }, hasArtist = true) {
+  const { leading } = STACK, foot = FRAME.now, upper = foot - leading * name.size;
+  const lines = {
+    number: foot - number.shift,
+    artist: upper - name.shift, title: (hasArtist ? foot : foot - CAPS / 2 * (number.size - name.size)) - name.shift,
+    // Large times need more room between them than the names do.
+    elapsed: Math.min(upper, foot - 1.25 * duration.size) - duration.shift, remaining: foot - duration.shift,
+  };
+  return { ...lines, top: Math.min(lines.number - CAPS * number.size, Math.min(lines.artist, lines.title) - CAPS * name.size, lines.elapsed - CAPS * duration.size) };
 }
 
 // ── Pen ──────────────────────────────────────────────────────────────────────

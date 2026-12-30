@@ -18,12 +18,13 @@ export function resolvePalette(settings) {
     text: colorSetting(settings, 'colorText'), guides: colorSetting(settings, 'colorGuides'),
     trace: colorSetting(settings, 'colorTrace', colorSetting(settings, 'colorText')),
     title: colorSetting(settings, 'colorTitle', colorSetting(settings, 'colorText')),
+    artist: colorSetting(settings, 'colorArtist', colorSetting(settings, 'colorText')),
   };
   css.overview = css.trace; css.played = css.low;
   css.bands = [css.low, css.mid, css.high];
   css.rgb = Object.fromEntries(['low', 'mid', 'high', 'text', 'trace', 'guides', 'overview', 'played'].map(name => [name, rgb(css[name])]));
   css.rgb.bands = [css.rgb.low, css.rgb.mid, css.rgb.high];
-  css.key = [css.low, css.mid, css.high, css.text, css.trace, css.title, css.guides].join('|');
+  css.key = [css.low, css.mid, css.high, css.text, css.trace, css.title, css.artist, css.guides].join('|');
   return css;
 }
 
