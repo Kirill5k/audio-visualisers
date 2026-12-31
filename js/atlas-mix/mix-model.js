@@ -7,9 +7,17 @@ import { once } from '../atlas-suite/suite-model.js';
 
 export const SEISMIC_DEFAULTS = Object.freeze({ seismicSize: 54, seismicThickness: 2.5, seismicGlow: .3, seismicDot: 7, seismicFixed: false, seismicBars: 16 });
 export const RINGS_DEFAULTS = Object.freeze({ ringSize: 100 });
-export const SHELL_DEFAULTS = Object.freeze({ shellNumbers: true, shellRibs: 100 });
 /** `skyTurn`: minutes the sky takes to go round once. */
 export const POLARIS_DEFAULTS = Object.freeze({ northernLights: true, lightsLevel: 100, skyTurn: 5, straightTimeline: false });
+/** `gardenAhead`: whether stones that are still to come are outlined. */
+export const GARDEN_DEFAULTS = Object.freeze({ gardenLines: 100, gardenAhead: false });
+export const PLUME_DEFAULTS = Object.freeze({ plumeWidth: 100, plumeLines: 100 });
+/** `seedWhole`: whether the whole flower is always in view. */
+export const SEED_DEFAULTS = Object.freeze({ seedSize: 100, seedWhole: false });
+/** `sandThrow`: how far the bass throws the grains. */
+export const SAND_DEFAULTS = Object.freeze({ sandGrains: 100, sandThrow: 100, sandPlates: true });
+/** `zodiacWhole`: whether every constellation so far is always in view. */
+export const ZODIAC_DEFAULTS = Object.freeze({ zodiacStars: 100, zodiacLines: 100, zodiacWhole: false });
 export const BPM_RANGE = Object.freeze({ min: 20, max: 400 });
 
 const BANDS = 3;

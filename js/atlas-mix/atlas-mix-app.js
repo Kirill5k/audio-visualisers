@@ -2,20 +2,23 @@ import { createSpectralPlayer } from '../terrain/spectral-player.js';
 import { createAtlasPage, COLORS } from '../atlas-suite/atlas-page.js';
 import { connectMixControls } from './mix-controls.js';
 import { GLOW_DEFAULTS, textSettings } from './mix-frame.js';
-import { POLARIS_DEFAULTS, RINGS_DEFAULTS, SEISMIC_DEFAULTS, SHELL_DEFAULTS } from './mix-model.js';
+import { GARDEN_DEFAULTS, PLUME_DEFAULTS, POLARIS_DEFAULTS, RINGS_DEFAULTS, SAND_DEFAULTS, SEED_DEFAULTS, SEISMIC_DEFAULTS, ZODIAC_DEFAULTS } from './mix-model.js';
 import { ANALYSES, VARIATIONS } from './mix-variations.js';
-import { ISLAND_DEFAULTS, LAYER_DEFAULTS, RELIEF_DEFAULTS, STAR_DEFAULTS, VIEW_DEFAULTS, VIEW_RANGES } from './relief-model.js';
+import { ISLAND_DEFAULTS, RELIEF_DEFAULTS, VIEW_DEFAULTS, VIEW_RANGES } from './relief-model.js';
 
 const $ = id => document.getElementById(id);
 const VIEW_KEYS = Object.keys(VIEW_DEFAULTS);
+// The settings of a single visualiser are named after it.
+const OWN_DEFAULTS = {
+  ...SEISMIC_DEFAULTS, ...RINGS_DEFAULTS, ...POLARIS_DEFAULTS, ...GARDEN_DEFAULTS, ...PLUME_DEFAULTS, ...SEED_DEFAULTS,
+  ...SAND_DEFAULTS, ...ZODIAC_DEFAULTS, ...RELIEF_DEFAULTS, ...ISLAND_DEFAULTS,
+};
 
-// One settings object for every visualiser. The ones that belong to a single
-// visualiser are named after it.
+// One settings object for every visualiser.
 const settings = {
   ...COLORS, gridOpacity: .24, labels: true, headers: true, remainingTime: true, markerSize: 10,
   mixTitle: '', mixNumber: '', text: textSettings(), ...GLOW_DEFAULTS, mixBpm: null,
-  ...SEISMIC_DEFAULTS, ...RINGS_DEFAULTS, ...SHELL_DEFAULTS, ...POLARIS_DEFAULTS,
-  ...RELIEF_DEFAULTS, ...LAYER_DEFAULTS, ...ISLAND_DEFAULTS, ...STAR_DEFAULTS, views: {},
+  ...OWN_DEFAULTS, views: {},
 };
 
 let onShow = () => {};
@@ -26,8 +29,7 @@ window.atlasMix = await createSpectralPlayer({
   // Every picture is drawn from the whole-track analysis, so none needs a
   // history of frames to be restored after a seek.
   historySeconds: 1, previewAspect: 16 / 9,
-  controls: [...Object.keys(GLOW_DEFAULTS), ...Object.keys(SEISMIC_DEFAULTS), ...Object.keys(RINGS_DEFAULTS), ...Object.keys(SHELL_DEFAULTS), ...Object.keys(POLARIS_DEFAULTS),
-    ...Object.keys(RELIEF_DEFAULTS), ...Object.keys(LAYER_DEFAULTS), ...Object.keys(ISLAND_DEFAULTS), ...Object.keys(STAR_DEFAULTS), 'gridOpacity', 'labels', 'headers', 'remainingTime', 'markerSize'],
+  controls: [...Object.keys(GLOW_DEFAULTS), ...Object.keys(OWN_DEFAULTS), 'gridOpacity', 'labels', 'headers', 'remainingTime', 'markerSize'],
   quality: () => ({ ...VARIATIONS[settings.variation].quality(), reservedTextFraction: 0 }),
   extend(player) {
     const { bind } = player;
@@ -43,10 +45,10 @@ window.atlasMix = await createSpectralPlayer({
       player.invalidate();
     }
 
-    // ── Glow and Seismic ────────────────────────────────────────────────────
+    // ── Glow and each picture's own ─────────────────────────────────────────
     /** Controls that do nothing for now are switched off. */
     function syncControls() {
-      for (const [id, on] of [['pulseLevel', settings.glowPulses], ['pulseReach', settings.glowPulses], ['pulseSpeed', settings.glowPulses], ['seismicBars', settings.seismicFixed], ['layerNameSize', settings.layerNames], ['lightsLevel', settings.northernLights]]) {
+      for (const [id, on] of [['pulseLevel', settings.glowPulses], ['pulseReach', settings.glowPulses], ['pulseSpeed', settings.glowPulses], ['seismicBars', settings.seismicFixed], ['lightsLevel', settings.northernLights]]) {
         $(id).disabled = player.locked || !on;
         $(id).closest('.control').classList.toggle('inactive', !on);
       }
@@ -54,17 +56,14 @@ window.atlasMix = await createSpectralPlayer({
 
     bind('glowPulses', 'change', syncControls);
     bind('seismicFixed', 'change', syncControls);
-    bind('resetGlowBtn', 'click', () => restore(GLOW_DEFAULTS));
-    bind('resetSeismicBtn', 'click', () => restore(SEISMIC_DEFAULTS));
-    bind('layerNames', 'change', syncControls);
-    bind('resetReliefBtn', 'click', () => restore({ ...RELIEF_DEFAULTS, ...{ strata: LAYER_DEFAULTS, archipelago: ISLAND_DEFAULTS }[settings.variation] }));
-    bind('resetStarsBtn', 'click', () => restore(STAR_DEFAULTS));
-    bind('resetShellBtn', 'click', () => restore(SHELL_DEFAULTS));
     bind('northernLights', 'change', syncControls);
-    bind('resetSkyBtn', 'click', () => restore(POLARIS_DEFAULTS));
+    for (const [id, defaults] of Object.entries({
+      resetGlowBtn: GLOW_DEFAULTS, resetSeismicBtn: SEISMIC_DEFAULTS, resetSkyBtn: POLARIS_DEFAULTS, resetGardenBtn: GARDEN_DEFAULTS, resetPlumeBtn: PLUME_DEFAULTS,
+      resetSeedBtn: SEED_DEFAULTS, resetSandBtn: SAND_DEFAULTS, resetZodiacBtn: ZODIAC_DEFAULTS, resetReliefBtn: { ...RELIEF_DEFAULTS, ...ISLAND_DEFAULTS },
+    })) bind(id, 'click', () => restore(defaults));
 
     // ── Camera ──────────────────────────────────────────────────────────────
-    /** Every 3D visualiser remembers its own view. */
+    /** The view of a 3D visualiser. */
     const viewNow = () => ({ ...VIEW_DEFAULTS, ...settings.views[settings.variation] });
     const isSolid = () => VARIATIONS[settings.variation].solid;
 

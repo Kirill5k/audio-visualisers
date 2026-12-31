@@ -35,7 +35,7 @@
       <div class="text-head"><label class="section-title" for="setlistInput">Setlist / track starts</label><button id="setlistInputExample" class="action glass example" type="button" aria-label="Use example setlist">Use example</button></div>
       <textarea id="setlistInput" rows="5" spellcheck="false" aria-describedby="setlistHint setlistStatus" placeholder="00:00 Opening track&#10;04:32 Next track"></textarea>
       <p id="setlistHint" class="hint">One track per line: MM:SS or HH:MM:SS, then the title. The titles, setlist and BPM belong to this audio file.</p>
-      <p class="hint" data-for="ink shell polaris print reel bloom archipelago galaxy">Write Artist - Title to put the artist on a line above the title.</p>
+      <p class="hint" data-for="ink polaris print garden plume seed sand zodiac archipelago">Write Artist - Title to put the artist on a line above the title.</p>
       <p id="setlistStatus" class="hint" role="status" aria-live="polite">Paste a setlist to mark track starts.</p>
       <div class="control" data-for="seismic"><label class="control-head" for="markerSize"><span>Marker size</span><span id="markerSizeValue" class="value">10 px</span></label><input id="markerSize" type="range" min="4" max="24" step="1" value="10" data-suffix=" px"></div>
     </section>
@@ -49,19 +49,20 @@
       <div class="control"><label class="control-head" for="nameShift"><span>Track name baseline</span><span id="nameShiftValue" class="value">0 px</span></label><input id="nameShift" type="range" min="-60" max="60" step="1" value="0"></div>
       <button id="resetTextBtn" class="action glass reset" type="button">Reset text defaults</button>
       <p class="hint">Baselines move text up or down from its usual line.</p>
-      <p class="hint" data-for="vessel rings seismic strata">Track numbers and names have sizes of their own here, as they stand elsewhere in the frame.</p>
+      <p class="hint" data-for="vessel rings seismic">Track numbers and names have sizes of their own here, as they stand elsewhere in the frame.</p>
     </section>
-    <section class="section" data-for="ink shell polaris vessel print rings reel strata bloom archipelago galaxy">
+    <section class="section" data-for="ink polaris vessel print rings garden plume seed sand zodiac archipelago">
       <div class="section-title">Glow</div>
       <label class="toggle-row" for="glowPulses"><span>Glowing pulses</span><input id="glowPulses" type="checkbox" checked></label>
       <div class="control"><label class="control-head" for="pulseLevel"><span>Glow level</span><span id="pulseLevelValue" class="value">100%</span></label><input id="pulseLevel" type="range" min="0" max="200" step="5" value="100" data-suffix="%"></div>
-      <div class="control" data-for="ink shell polaris vessel print reel strata bloom archipelago galaxy"><label class="control-head" for="pulseReach"><span>Pulse reach</span><span id="pulseReachValue" class="value">100%</span></label><input id="pulseReach" type="range" min="25" max="300" step="5" value="100" data-suffix="%"></div>
-      <div class="control" data-for="ink shell polaris vessel print reel strata bloom archipelago galaxy"><label class="control-head" for="pulseSpeed"><span>Pulse speed</span><span id="pulseSpeedValue" class="value">100%</span></label><input id="pulseSpeed" type="range" min="25" max="200" step="5" value="100" data-suffix="%"></div>
-      <div class="control" data-for="ink shell polaris vessel print rings"><label class="control-head" for="dotSize"><span>Dot size</span><span id="dotSizeValue" class="value">7 px</span></label><input id="dotSize" type="range" min="0" max="20" step="0.5" value="7" data-suffix=" px"></div>
+      <div class="control" data-for="ink polaris vessel print garden plume seed archipelago"><label class="control-head" for="pulseReach"><span>Pulse reach</span><span id="pulseReachValue" class="value">100%</span></label><input id="pulseReach" type="range" min="25" max="300" step="5" value="100" data-suffix="%"></div>
+      <div class="control" data-for="ink polaris vessel print garden plume seed archipelago"><label class="control-head" for="pulseSpeed"><span>Pulse speed</span><span id="pulseSpeedValue" class="value">100%</span></label><input id="pulseSpeed" type="range" min="25" max="200" step="5" value="100" data-suffix="%"></div>
+      <div class="control" data-for="ink polaris vessel print rings garden plume seed"><label class="control-head" for="dotSize"><span>Dot size</span><span id="dotSizeValue" class="value">7 px</span></label><input id="dotSize" type="range" min="0" max="20" step="0.5" value="7" data-suffix=" px"></div>
       <button id="resetGlowBtn" class="action glass reset" type="button">Reset glow defaults</button>
-      <p class="hint" data-for="ink vessel print reel strata bloom archipelago galaxy">Every kick sends light out through what has been drawn so far. Reach is how far it gets, speed how fast.</p>
+      <p class="hint" data-for="ink vessel print garden plume seed archipelago">Every kick sends light out through what has been drawn so far. Reach is how far it gets, speed how fast.</p>
       <p class="hint" data-for="polaris">Each star flares on its own note and sends the light back along its trail. Reach is how large the flares are and how far the light gets, speed how fast.</p>
-      <p class="hint" data-for="shell">Light runs from the mouth of the shell back over its ribs, every note by itself. Reach is how far it gets, speed how fast.</p>
+      <p class="hint" data-for="sand">Kicks light up the grains. How far they are thrown is set below.</p>
+      <p class="hint" data-for="zodiac">Every star flares when its own note sounds.</p>
     </section>
     <section class="section" data-for="seismic">
       <div class="section-title">Waveform</div>
@@ -75,35 +76,21 @@
       <p id="seismicFixedHint" class="hint">With a fixed line length, every line holds the same number of bars. A track with more lines than fit continues on another page. Otherwise each track is spread over as many lines as fit, so its page is always full.</p>
       <p class="hint">Smaller waveforms put more lines on a page. Without a setlist, each page covers up to 10 minutes.</p>
     </section>
-    <section class="section" data-for="reel strata bloom archipelago galaxy">
+    <section class="section" data-for="archipelago">
       <div class="section-title">Camera</div>
       <div class="control"><label class="control-head" for="turnView"><span>Turn</span><span id="turnViewValue" class="value">0°</span></label><input id="turnView" type="range" min="-180" max="180" step="1" value="0" data-suffix="°"></div>
       <div class="control"><label class="control-head" for="tiltView"><span>Tilt</span><span id="tiltViewValue" class="value">0°</span></label><input id="tiltView" type="range" min="-60" max="60" step="1" value="0" data-suffix="°"></div>
       <div class="control"><label class="control-head" for="zoomView"><span>Zoom</span><span id="zoomViewValue" class="value">100%</span></label><input id="zoomView" type="range" min="50" max="200" step="1" value="100" data-suffix="%"></div>
       <div class="control"><label class="control-head" for="driftView"><span>Drift</span><span id="driftViewValue" class="value">100%</span></label><input id="driftView" type="range" min="0" max="300" step="5" value="100" data-suffix="%"></div>
       <button id="resetViewBtn" class="action glass reset" type="button">Reset camera</button>
-      <p class="hint">You can also drag the picture to turn it. Drift is how far the camera sways on its own. Each 3D visualiser keeps its own camera.</p>
+      <p class="hint">You can also drag the picture to turn it. Drift is how far the camera sways on its own.</p>
     </section>
-    <section class="section" data-for="reel strata bloom archipelago">
+    <section class="section" data-for="archipelago">
       <div class="section-title">Relief</div>
       <div class="control"><label class="control-head" for="reliefHeight"><span>Height</span><span id="reliefHeightValue" class="value">100%</span></label><input id="reliefHeight" type="range" min="0" max="200" step="5" value="100" data-suffix="%"></div>
       <div class="control"><label class="control-head" for="reliefLines"><span>Line strength</span><span id="reliefLinesValue" class="value">100%</span></label><input id="reliefLines" type="range" min="0" max="200" step="5" value="100" data-suffix="%"></div>
-      <label class="toggle-row" for="islandTurns" data-for="archipelago"><span>Turn the island, keep the waveform still</span><input id="islandTurns" type="checkbox" checked></label>
-      <label class="toggle-row" for="layerNames" data-for="strata"><span>Track names beside the block</span><input id="layerNames" type="checkbox" checked></label>
-      <div class="control" data-for="strata"><label class="control-head" for="layerNameSize"><span>Size of those names</span><span id="layerNameSizeValue" class="value">15 px</span></label><input id="layerNameSize" type="range" min="10" max="28" step="1" value="15" data-suffix=" px"></div>
+      <label class="toggle-row" for="islandTurns"><span>Turn the island, keep the waveform still</span><input id="islandTurns" type="checkbox" checked></label>
       <button id="resetReliefBtn" class="action glass reset" type="button">Reset relief defaults</button>
-    </section>
-    <section class="section" data-for="galaxy">
-      <div class="section-title">Stars</div>
-      <div class="control"><label class="control-head" for="starSize"><span>Star size</span><span id="starSizeValue" class="value">100%</span></label><input id="starSize" type="range" min="50" max="250" step="5" value="100" data-suffix="%"></div>
-      <div class="control"><label class="control-head" for="starLight"><span>Brightness</span><span id="starLightValue" class="value">100%</span></label><input id="starLight" type="range" min="25" max="300" step="5" value="100" data-suffix="%"></div>
-      <button id="resetStarsBtn" class="action glass reset" type="button">Reset star defaults</button>
-    </section>
-    <section class="section" data-for="shell">
-      <div class="section-title">Shell</div>
-      <div class="control"><label class="control-head" for="shellRibs"><span>Rib thickness</span><span id="shellRibsValue" class="value">100%</span></label><input id="shellRibs" type="range" min="40" max="160" step="5" value="100" data-suffix="%"></div>
-      <label class="toggle-row" for="shellNumbers"><span>Track numbers beside the shell</span><input id="shellNumbers" type="checkbox" checked></label>
-      <button id="resetShellBtn" class="action glass reset" type="button">Reset shell defaults</button>
     </section>
     <section class="section" data-for="polaris">
       <div class="section-title">Sky</div>
@@ -118,6 +105,41 @@
       <div class="section-title">Rings</div>
       <div class="control"><label class="control-head" for="ringSize"><span>Ring size</span><span id="ringSizeValue" class="value">100%</span></label><input id="ringSize" type="range" min="40" max="110" step="1" value="100" data-suffix="%"></div>
       <p class="hint">Paste a setlist above to list the tracks and give each its own colour. Without one, the rings stand alone in the centre.</p>
+    </section>
+    <section class="section" data-for="garden">
+      <div class="section-title">Garden</div>
+      <div class="control"><label class="control-head" for="gardenLines"><span>Line thickness</span><span id="gardenLinesValue" class="value">100%</span></label><input id="gardenLines" type="range" min="40" max="250" step="5" value="100" data-suffix="%"></div>
+      <label class="toggle-row" for="gardenAhead"><span>Outline the stones to come</span><input id="gardenAhead" type="checkbox"></label>
+      <button id="resetGardenBtn" class="action glass reset" type="button">Reset garden defaults</button>
+    </section>
+    <section class="section" data-for="plume">
+      <div class="section-title">Plume</div>
+      <div class="control"><label class="control-head" for="plumeWidth"><span>Feather width</span><span id="plumeWidthValue" class="value">100%</span></label><input id="plumeWidth" type="range" min="40" max="160" step="5" value="100" data-suffix="%"></div>
+      <div class="control"><label class="control-head" for="plumeLines"><span>Line thickness</span><span id="plumeLinesValue" class="value">100%</span></label><input id="plumeLines" type="range" min="40" max="250" step="5" value="100" data-suffix="%"></div>
+      <button id="resetPlumeBtn" class="action glass reset" type="button">Reset plume defaults</button>
+    </section>
+    <section class="section" data-for="seed">
+      <div class="section-title">Seed</div>
+      <div class="control"><label class="control-head" for="seedSize"><span>Seed size</span><span id="seedSizeValue" class="value">100%</span></label><input id="seedSize" type="range" min="40" max="150" step="5" value="100" data-suffix="%"></div>
+      <label class="toggle-row" for="seedWhole"><span>Whole flower in view</span><input id="seedWhole" type="checkbox"></label>
+      <button id="resetSeedBtn" class="action glass reset" type="button">Reset seed defaults</button>
+      <p class="hint">The flower normally grows past the edges of the frame, and is shown whole over the last half minute.</p>
+    </section>
+    <section class="section" data-for="sand">
+      <div class="section-title">Sand</div>
+      <div class="control"><label class="control-head" for="sandGrains"><span>Grain size</span><span id="sandGrainsValue" class="value">100%</span></label><input id="sandGrains" type="range" min="50" max="250" step="5" value="100" data-suffix="%"></div>
+      <div class="control"><label class="control-head" for="sandThrow"><span>Throw</span><span id="sandThrowValue" class="value">100%</span></label><input id="sandThrow" type="range" min="0" max="300" step="5" value="100" data-suffix="%"></div>
+      <label class="toggle-row" for="sandPlates"><span>Small plates at the sides</span><input id="sandPlates" type="checkbox" checked></label>
+      <button id="resetSandBtn" class="action glass reset" type="button">Reset sand defaults</button>
+      <p class="hint">Throw is how far the bass flings the grains off their lines.</p>
+    </section>
+    <section class="section" data-for="zodiac">
+      <div class="section-title">Zodiac</div>
+      <div class="control"><label class="control-head" for="zodiacStars"><span>Star size</span><span id="zodiacStarsValue" class="value">100%</span></label><input id="zodiacStars" type="range" min="50" max="250" step="5" value="100" data-suffix="%"></div>
+      <div class="control"><label class="control-head" for="zodiacLines"><span>Line strength</span><span id="zodiacLinesValue" class="value">100%</span></label><input id="zodiacLines" type="range" min="0" max="250" step="5" value="100" data-suffix="%"></div>
+      <label class="toggle-row" for="zodiacWhole"><span>Whole chart in view</span><input id="zodiacWhole" type="checkbox"></label>
+      <button id="resetZodiacBtn" class="action glass reset" type="button">Reset zodiac defaults</button>
+      <p class="hint">The view normally travels from one constellation to the next, and shows the whole chart over the last half minute.</p>
     </section>
     <section class="section">
       <div class="section-title">Tempo</div>
@@ -136,7 +158,7 @@
       <label class="color-row" for="colorMid"><span>Mid band · second accent</span><input id="colorMid" type="color" value="#e3ad73"></label>
       <label class="color-row" for="colorHigh"><span>High band</span><input id="colorHigh" type="color" value="#aaa3d7"></label>
       <label class="color-row" for="colorText"><span>Labels</span><input id="colorText" type="color" value="#eee9df"></label>
-      <label class="color-row" for="colorArtist" data-for="ink shell polaris print reel bloom archipelago galaxy"><span>Artist name</span><input id="colorArtist" type="color" value="#eee9df"></label>
+      <label class="color-row" for="colorArtist" data-for="ink polaris print garden plume seed sand zodiac archipelago"><span>Artist name</span><input id="colorArtist" type="color" value="#eee9df"></label>
       <label class="color-row" for="colorTitle"><span>Mix title and number</span><input id="colorTitle" type="color" value="#eee9df"></label>
       <label class="color-row" for="colorTrace"><span>Bright traces</span><input id="colorTrace" type="color" value="#eee9df"></label>
       <label class="color-row" for="colorGuides"><span>Guides</span><input id="colorGuides" type="color" value="#8f999a"></label>

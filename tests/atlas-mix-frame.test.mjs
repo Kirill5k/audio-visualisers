@@ -91,11 +91,11 @@ test('a title without an artist stands beside the middle of the number', () => {
 test('a picture is darkened behind text only where it reaches the text', () => {
   assert.equal(patchAt({ patch: .8 }, FRAME.now, 21), .8, 'no floor: the picture may be anywhere');
   assert.equal(patchAt({}, FRAME.now, 21), 0);
-  const shell = { patch: .8, floor: 943 };
-  assert.equal(patchAt(shell, 56, 21), .8, 'the header');
-  assert.equal(patchAt(shell, FRAME.now, 21), 0, 'the line with the times, at its usual size');
-  assert.equal(patchAt(shell, FRAME.now, 72), .8, 'large text on that line');
-  const some = patchAt(shell, FRAME.now, 52);
+  const picture = { patch: .8, floor: 943 };
+  assert.equal(patchAt(picture, 56, 21), .8, 'the header');
+  assert.equal(patchAt(picture, FRAME.now, 21), 0, 'the line with the times, at its usual size');
+  assert.equal(patchAt(picture, FRAME.now, 72), .8, 'large text on that line');
+  const some = patchAt(picture, FRAME.now, 52);
   assert.ok(some > 0 && some < .8, 'comes in gradually as the text grows');
 });
 

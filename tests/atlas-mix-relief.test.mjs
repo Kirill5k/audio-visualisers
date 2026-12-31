@@ -2,10 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { GRID_ROWS, hzRow } from '../js/atlas-suite/suite-analysis-core.js';
 import { bassAt, pagesOf } from '../js/atlas-mix/mix-model.js';
-import {
-  LAYER, PER_BAR, PER_BEAT, PER_PHRASE, REEL, ROWS, VIEW_DEFAULTS, WARP,
-  barLevel, chartOf, closing, layersOf, petalsOf, rollAt, settleInto, spectraOf, spread, starsOf, viewOf,
-} from '../js/atlas-mix/relief-model.js';
+import { PER_BAR, PER_BEAT, PER_PHRASE, ROWS, VIEW_DEFAULTS, WARP, chartOf, closing, settleInto, spectraOf, viewOf } from '../js/atlas-mix/relief-model.js';
 
 const close = (actual, expected, tolerance, message = 'value') =>
   assert.ok(Math.abs(actual - expected) <= tolerance, `${message}: ${actual} vs ${expected}`);
@@ -91,18 +88,6 @@ test('the spectra are made once, and again only when the bars change', () => {
   assert.notEqual(spectraOf(A, pagesOf(A, list.slice(0, 2))), first);
 });
 
-test('levels are read smoothly between bars', () => {
-  const { spectra } = spectraFrom(TRACKS), bass = Math.log(60 / 36) / Math.log(13500 / 36);
-  let last = null;
-  for (let g = 0; g <= spectra.end; g += PER_BAR / 8) {
-    const level = barLevel(spectra, g, bass);
-    assert.ok(level >= 0 && level <= 1);
-    if (last !== null) assert.ok(Math.abs(level - last) < .12, `a step from ${last} to ${level}`);
-    last = level;
-  }
-  assert.ok(barLevel(spectra, -100, 0) >= 0 && barLevel(spectra, spectra.end + 1e4, 1) >= 0, 'also beyond both ends');
-});
-
 test('the level of the bass follows kicks without trembling', () => {
   // A kick every half second, on a low note whose own waves the slices pick up.
   const levelRate = 125, count = levelRate * 20, levels = new Uint8Array(count * 3);
@@ -136,83 +121,12 @@ test('fresh sound settles from the pen to its place, and never jumps', () => {
   for (const short of [{ g0: 0, g1: 1 }, { g0: 50, g1: 58 }]) { settleInto(out, short, short.g1, .16); assert.ok(out.every(Number.isFinite), 'even a very short one'); }
 });
 
-test('the reel grows evenly to the same size in every mix', () => {
-  for (const end of [3e3, 6e4, 5e5]) {
-    close(rollAt(0, end).radius, REEL.core, 1e-9);
-    const { radius, share } = rollAt(end, end);
-    assert.ok(radius <= REEL.full && radius > REEL.full * .9);
-    assert.ok(share > .9 && share <= 1);
-    let last = { radius: 0, turn: -1 };
-    for (let now = 0; now <= end; now += end / 200) { const roll = rollAt(now, end); assert.ok(roll.radius >= last.radius && roll.turn >= last.turn); last = roll; }
-  }
-});
-
-test('layers lie on each other, and many tracks make thin ones', () => {
-  const heights = [4, 20, 60].map(count => {
-    const layers = layersOf(spectraFrom(evenTracks(count, 12)).spectra), size = LAYER.across * LAYER.along;
-    assert.equal(layers.layers, count + 1);
-    assert.equal(layers.tops.length, size * (count + 1));
-    for (let i = size; i < layers.tops.length; i++) assert.ok(layers.tops[i] > layers.tops[i - size] - .06 * layers.scale, 'no layer cuts deep into the one below');
-    for (let i = 1; i <= count; i++) assert.ok(layers.means[i] > layers.means[i - 1], 'the block only grows');
-    return layers.means.at(-1);
-  });
-  assert.ok(heights[0] < heights[1], 'four tracks stay lower than twenty');
-  assert.ok(heights[2] < heights[1] * 1.6, 'sixty are not three times as high');
-});
-
-test('labels move apart only where they would touch', () => {
-  const gaps = list => list.map(() => 20);
-  assert.deepEqual(spread([100, 200, 300], gaps([1, 2, 3]), 0, 1000), [100, 200, 300]);
-  assert.deepEqual(spread([100, 100, 100], gaps([1, 2, 3]), 0, 1000), [80, 100, 120]);
-  for (const [wanted, top, bottom] of [[[500, 505, 507, 700, 702], 0, 1000], [[10, 12, 14], 50, 1000], [[990, 992, 994], 0, 900], [[400], 0, 1000]]) {
-    const placed = spread(wanted, gaps(wanted), top, bottom);
-    assert.equal(placed.length, wanted.length);
-    placed.forEach((y, i) => { assert.ok(y >= top - 1e-9 && y <= bottom + 1e-9, `${y} is inside`); if (i) assert.ok(y - placed[i - 1] >= 20 - 1e-9, 'none touch'); });
-  }
-});
-
-test('a label that appears moves the others gradually', () => {
-  const wanted = Array.from({ length: 30 }, (_, i) => 400 + i * 5), before = spread(wanted, wanted.map(() => 19), 0, 1000);
-  let last = before;
-  for (let come = 0; come <= 1.0001; come += .01) {
-    const now = spread([395, ...wanted], [0, 19 * come, ...wanted.slice(1).map(() => 19)], 0, 1000, [come, ...wanted.map(() => 1)]).slice(1);
-    now.forEach((y, i) => close(y, last[i], .5, 'one step'));
-    last = now;
-  }
-});
-
-test('petals get longer from the middle outwards', () => {
-  for (const count of [4, 20, 80]) {
-    const parts = Array.from({ length: count }, (_, i) => ({ start: i * 60, end: i * 60 + 60 })), { sizes, broad } = petalsOf(parts, count * 60);
-    assert.equal(sizes.length, count);
-    for (let i = 1; i < count; i++) assert.ok(sizes[i] > sizes[i - 1]);
-    assert.ok(broad >= .8 && broad <= 1.5);
-  }
-  assert.ok(petalsOf([{ start: 0, end: 10 }], 10).sizes.every(Number.isFinite));
-});
-
 test('islands never touch, and the whole chart is in view', () => {
   for (let count = 1; count <= 100; count += count < 45 ? 1 : 11) {
     const parts = Array.from({ length: count }, (_, i) => ({ start: i * 100, end: i * 100 + (i % 7 ? 100 : 180) })), { islands, far, rows, columns } = chartOf(parts, count * 100);
     assert.equal(islands.length, count);
     assert.ok(rows * columns >= count && far >= 11);
     islands.forEach(([x, z, radius], i) => islands.slice(0, i).forEach(([u, w, other]) => assert.ok(Math.hypot(x - u, z - w) > radius + other + .1, `islands of ${count} are apart`)));
-  }
-});
-
-test('stars are born in order, and there are never too many of them', () => {
-  for (const tracks of [TRACKS, evenTracks(40, 60)]) {
-    const { spectra } = spectraFrom(tracks), { stars, starts, count } = starsOf(spectra);
-    assert.ok(count > 100 && count < 340000, `${count} stars`);
-    assert.equal(stars.length, count * 4);
-    assert.equal(starts[0], 0);
-    assert.equal(starts.at(-1), count);
-    for (let i = 1; i < starts.length; i++) assert.ok(starts[i] >= starts[i - 1]);
-    for (let i = 0; i < count; i++) {
-      const [g, pitch, loud] = stars.subarray(i * 4, i * 4 + 3);
-      assert.ok(g >= 0 && g < spectra.end + PER_BEAT && pitch >= 0 && pitch <= 1 && loud > 0 && loud <= 1);
-      if (i) assert.ok(Math.floor(g / 4) >= Math.floor(stars[i * 4 - 4] / 4) - 1, 'in the order they sound');
-    }
   }
 });
 
@@ -225,10 +139,10 @@ test('the closing view arrives before the end, and not at all before it', () => 
 });
 
 test('each visualiser has a camera of its own, within its limits', () => {
-  assert.deepEqual(viewOf({}, 'reel'), { turn: 0, tilt: 0, zoom: 1, drift: 1 });
-  const settings = { views: { reel: { ...VIEW_DEFAULTS, turn: 90, zoom: 1000, tilt: 'x' } } };
-  close(viewOf(settings, 'reel').turn, Math.PI / 2, 1e-9);
-  assert.equal(viewOf(settings, 'reel').zoom, 2);
-  assert.equal(viewOf(settings, 'reel').tilt, 0);
-  assert.deepEqual(viewOf(settings, 'bloom'), viewOf({}, 'bloom'));
+  assert.deepEqual(viewOf({}, 'archipelago'), { turn: 0, tilt: 0, zoom: 1, drift: 1 });
+  const settings = { views: { archipelago: { ...VIEW_DEFAULTS, turn: 90, zoom: 1000, tilt: 'x' } } };
+  close(viewOf(settings, 'archipelago').turn, Math.PI / 2, 1e-9);
+  assert.equal(viewOf(settings, 'archipelago').zoom, 2);
+  assert.equal(viewOf(settings, 'archipelago').tilt, 0);
+  assert.deepEqual(viewOf(settings, 'another'), viewOf({}, 'another'));
 });

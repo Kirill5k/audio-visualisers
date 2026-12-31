@@ -1,5 +1,5 @@
-// The 3D pictures of Atlas Mix: sheets, lines and stars whose shaders read the mix
-// from textures. The last minutes are there in full detail, everything before them
+// The 3D picture of Atlas Mix: sheets and lines whose shaders read the mix from
+// textures. The last minutes are there in full detail, everything before them
 // as one spectrum per bar. Nothing is kept from frame to frame except uploads, so
 // any moment can be drawn directly and always looks the same.
 import * as THREE from 'three';
@@ -18,10 +18,9 @@ const COMMON = `
   uniform vec3 uEye;
   uniform vec2 uRes;
   uniform float uScale, uNow, uNear, uEnd, uBars, uTop, uGlow, uSpeed, uReach, uHeight, uLines, uPast[${PAST}];
-  uniform int uTracks;
-  uniform vec3 uLow, uMid, uHigh, uText, uGuide;
+  uniform vec3 uLow, uMid, uHigh, uText;
   uniform sampler2DArray uRecent;
-  uniform sampler2D uPerBar, uPerPhrase, uTint, uPlaying, uTrack, uWarp;
+  uniform sampler2D uPerBar, uPerPhrase, uTint, uTrack, uWarp;
   const float TAU = 6.2831853, PI = 3.14159265;
   float sat(float v) { return clamp(v, 0., 1.); }
   float random(float n) { return fract(sin(n * 127.1 + 311.7) * 43758.5453); }
@@ -75,12 +74,11 @@ const COMMON = `
 
   // A track: where it starts and ends, its colour, and whatever its picture adds.
   vec2 spanOf(int i) { return texelFetch(uTrack, ivec2(i, 0), 0).rg; }
-  vec4 extraOf(int i) { return texelFetch(uTrack, ivec2(i, 2), 0); }
+  vec4 extraOf(int i) { return texelFetch(uTrack, ivec2(i, 1), 0); }
   vec3 blend(vec3 m) { return m.r * uLow + m.g * uMid + m.b * uHigh; }
   vec3 vivid(vec3 m) { vec3 c = blend(m); return max(mix(vec3(dot(c, vec3(.3, .59, .11))), c, 1.35), 0.); }
   // How many tracks ago track i played. A track that has just ended ages gradually.
   float ageOfTrack(int i) { return max(uTop - float(i), 0.); }
-  vec3 toneOf(int i) { return blend(texelFetch(uTrack, ivec2(i, 1), 0).rgb); }
   vec3 tintAt(float age) { return vivid(texture(uTint, vec2((uNow - age) / uEnd, .5)).rgb); }
 
   // Light the bass sent out, as it arrives so many seconds later at normal speed.
@@ -107,13 +105,6 @@ const SHADING = `
     float x = (uNear - age) / s, i = floor(x + .5), a = abs(x - i) * s / d;
     w *= uScale;
     return mix((1. - smoothstep(w * .5 - .5, w * .5 + .5, a)) * (mod(i, 2.) > .5 ? 1. - m : 1.), min(1., w * d / s) * (1. - m * .5), smoothstep(.25, .6, d / s));
-  }
-  // Spectra between moment g and the nearest start of a track after the first.
-  float toStart(float g) {
-    int size = textureSize(uPlaying, 0).x, i = int(texelFetch(uPlaying, ivec2(clamp(int(g / uEnd * float(size)), 0, size - 1), 0), 0).r + .5);
-    float near = 1e9;
-    for (int j = max(i, 1); j < min(i + 3, uTracks); j++) near = min(near, abs(g - spanOf(j).x));
-    return near;
   }
   vec3 ramp(vec3 tint, float a) { return mix(tint * mix(.10, 1., smoothstep(0., .62, a)), mix(tint, uText, .55) * 1.2, smoothstep(.62, 1.05, a)); }
   // Daylight from the upper left, on whichever side of a sheet is seen.
@@ -192,31 +183,6 @@ const wireFragment = `
   }
 `;
 
-const starVertex = ({ declare, place, spot }) => `
-  ${COMMON} ${declare} ${place}
-  in vec4 star;
-  out vec3 vC;
-  ${spot}
-  void main() {
-    float size = 1.;
-    vec3 c = uText, p = spot(star, size, c);
-    gl_Position = dot(c, c) < 1e-6 ? vec4(2., 2., 2., 1.) : uView * vec4(p, 1.);
-    // A star smaller than a pixel keeps its size and fades instead.
-    float s = size * uScale, r = max(s, 1.6);
-    vC = c * min(1., s * s / (r * r));
-    gl_PointSize = r * 3.;
-  }
-`;
-const starFragment = `
-  in vec3 vC;
-  out vec4 color;
-  void main() {
-    vec2 p = gl_PointCoord * 2. - 1.;
-    float d = dot(p, p);
-    color = vec4(vC * exp(-d * 4.5) * (1. - smoothstep(.7, 1., d)), 0.);
-  }
-`;
-
 const FULL = 'out vec2 vAt; void main() { vAt = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }';
 const SMALLER = `
   uniform sampler2D uMap; uniform vec2 uStep; uniform float uCut; in vec2 vAt; out vec4 color;
@@ -274,7 +240,7 @@ function textureOf(data, width, height, format, type, { linear = true, depth = 0
 }
 
 const OVER = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
-const ADD = { ...OVER, blendDst: THREE.OneFactor }, LOOKS = { over: OVER, add: ADD, brighter: { ...ADD, blendEquation: THREE.MaxEquation } };
+const ADD = { ...OVER, blendDst: THREE.OneFactor }, LOOKS = { over: OVER, brighter: { ...ADD, blendEquation: THREE.MaxEquation } };
 
 /** Draws 3D pictures and shows them at the back of `scene`. */
 export function createRelief({ renderer, scene }) {
@@ -282,17 +248,17 @@ export function createRelief({ renderer, scene }) {
   const color = () => ({ value: new THREE.Vector3(1, 1, 1) }), number = (value = 0) => ({ value });
   const recent = textureOf(new Uint8Array(ROWS * RECENT * LEVELS), ROWS, RECENT, THREE.RedFormat, THREE.UnsignedByteType, { depth: LEVELS, wrap: THREE.RepeatWrapping });
   const shared = {
-    uView: { value: view }, uEye: color(), uRes: { value: new THREE.Vector2(W, H) }, uScale: number(1), uNow: number(), uNear: number(), uEnd: number(1), uBars: number(1), uTop: number(), uTracks: number(1),
+    uView: { value: view }, uEye: color(), uRes: { value: new THREE.Vector2(W, H) }, uScale: number(1), uNow: number(), uNear: number(), uEnd: number(1), uBars: number(1), uTop: number(),
     uGlow: number(), uSpeed: number(1), uReach: number(1), uHeight: number(1), uLines: number(1), uPast: { value: new Float32Array(PAST) },
-    uLow: color(), uMid: color(), uHigh: color(), uText: color(), uGuide: color(),
-    uRecent: { value: recent }, uPerBar: number(null), uPerPhrase: number(null), uTint: number(null), uPlaying: number(null), uTrack: number(null), uWarp: number(null),
+    uLow: color(), uMid: color(), uHigh: color(), uText: color(),
+    uRecent: { value: recent }, uPerBar: number(null), uPerPhrase: number(null), uTint: number(null), uTrack: number(null), uWarp: number(null),
   };
   const newest = new Array(LEVELS).fill(-Infinity);
   let spectra = null, still = [], tracks = null, targets = null;
 
   /** `order` decides what is drawn first, `look` how it joins what is there already:
-   * nothing for solid sheets, or `over`, `add` or `brighter`. `values` become uniforms, which the
-   * shaders declare in `declare`, or replace shared ones for this drawing alone;
+   * nothing for solid sheets, or `over` or `brighter`. `values` become uniforms, which
+   * the shaders declare in `declare`, or replace shared ones for this drawing alone;
    * `place` is code that both shaders use. */
   function drawing(object, vertexShader, fragmentShader, { values = {}, order = 0, look = null, depth = true, defines = {} }) {
     const uniforms = { ...shared, ...Object.fromEntries(Object.entries(values).map(([name, value]) => [name, { value }])) };
@@ -321,24 +287,11 @@ export function createRelief({ renderer, scene }) {
   /** A line through `curve(s, i, alpha, color)`, `wide` pixels wide. A `soft` one is
    * a glow: it is brightest in the middle, and keeps the brighter light where it
    * crosses itself. */
-  function wire({ pieces, wide, soft = false, declare = '', place = '', curve, values = {}, look = soft ? 'brighter' : 'over', ...options }) {
+  function wire({ pieces, wide, soft = false, declare = '', place = '', curve, values = {}, ...options }) {
     const mesh = new THREE.Mesh(ribbon()), it = drawing(mesh, wireVertex({ declare, place, curve }), wireFragment, {
-      look, depth: !soft, ...options, defines: soft ? { SOFT: 1 } : {}, values: { uWide: wide, uPieces: pieces, uAlpha: 1, ...values },
+      look: soft ? 'brighter' : 'over', depth: !soft, ...options, defines: soft ? { SOFT: 1 } : {}, values: { uWide: wide, uPieces: pieces, uAlpha: 1, ...values },
     });
     return Object.assign(it, { show(alpha = 1, values = {}, count = 1) { it.set({ ...values, uAlpha: alpha }); mesh.geometry.instanceCount = pieces * count; mesh.visible = alpha > 0 && count > 0; } });
-  }
-
-  /** Points of light, which `spot(star, size, color)` puts into space. */
-  function stars({ declare = '', place = '', spot, values = {}, ...options }) {
-    const points = new THREE.Points(new THREE.BufferGeometry()), it = drawing(points, starVertex({ declare, place, spot }), starFragment, { look: 'add', depth: false, ...options, values });
-    return Object.assign(it, {
-      load(data) {
-        const attribute = new THREE.BufferAttribute(data, 4);
-        points.geometry.dispose();
-        points.geometry = new THREE.BufferGeometry().setAttribute('position', attribute).setAttribute('star', attribute);
-      },
-      show(count, values = {}) { it.set(values); points.geometry.setDrawRange(0, count); points.visible = count > 0; },
-    });
   }
 
   /** Where fresh sound stands on its way into place; see settleInto. */
@@ -363,20 +316,20 @@ export function createRelief({ renderer, scene }) {
       for (let j = -5; j <= 5; j++) { const at = phrase + j; if (at < 0 || at >= phrases) continue; sum += each[at * ROWS + band] * bell[j + 5]; weight += bell[j + 5]; }
       perPhrase[(phrase * ROWS + band) * 2] = each[phrase * ROWS + band]; perPhrase[(phrase * ROWS + band) * 2 + 1] = sum / weight;
     }
-    const slices = Math.max(1, Math.min(4096, Math.ceil(end / PER_BAR))), tint = new Uint8Array(slices * 4), playing = new Float32Array(slices);
+    const slices = Math.max(1, Math.min(4096, Math.ceil(end / PER_BAR))), tint = new Uint8Array(slices * 4);
     for (let i = 0, part = 0; i < slices; i++) {
       while (part < parts.length - 1 && parts[part + 1].g0 <= i / slices * end) part++;
       const middle = (i + .5) / slices * end, own = part < parts.length - 1 && parts[part + 1].g0 <= middle ? part + 1 : part;
-      tint.set(parts[own].tint.map(share => Math.round(share * 255)), i * 4); playing[i] = part;
+      tint.set(parts[own].tint.map(share => Math.round(share * 255)), i * 4);
     }
-    const about = new Float32Array(parts.length * 12);
-    parts.forEach((part, i) => { about.set([part.g0, part.g1], i * 4); about.set(part.tint, (parts.length + i) * 4); about.set(extra(part, i), (parts.length * 2 + i) * 4); });
+    const about = new Float32Array(parts.length * 8);
+    parts.forEach((part, i) => { about.set([part.g0, part.g1], i * 4); about.set(extra(part, i), (parts.length + i) * 4); });
     still = [
       shared.uPerBar.value = textureOf(perBar, ROWS, bars, THREE.RedFormat, THREE.UnsignedByteType), shared.uPerPhrase.value = textureOf(perPhrase, ROWS, phrases, THREE.RGFormat, THREE.UnsignedByteType),
-      shared.uTint.value = textureOf(tint, slices, 1, THREE.RGBAFormat, THREE.UnsignedByteType), shared.uPlaying.value = textureOf(playing, slices, 1, THREE.RedFormat, THREE.FloatType, { linear: false }),
-      tracks = shared.uTrack.value = textureOf(about, parts.length, 3, THREE.RGBAFormat, THREE.FloatType, { linear: false }),
+      shared.uTint.value = textureOf(tint, slices, 1, THREE.RGBAFormat, THREE.UnsignedByteType),
+      tracks = shared.uTrack.value = textureOf(about, parts.length, 2, THREE.RGBAFormat, THREE.FloatType, { linear: false }),
     ];
-    shared.uBars.value = bars * per; shared.uEnd.value = end; shared.uTracks.value = parts.length;
+    shared.uBars.value = bars * per; shared.uEnd.value = end;
     newest.fill(-Infinity);
   }
   function unload() { for (const texture of still) texture.dispose(); still = []; spectra = tracks = null; }
@@ -436,7 +389,7 @@ export function createRelief({ renderer, scene }) {
   }
 
   return {
-    sheet, wire, stars, settling, load, unload, look, project,
+    sheet, wire, settling, load, unload, look, project,
     get loaded() { return spectra; },
     /** Prepares the shaders for spectrum `now` of the loaded mix. `top` counts the
      * tracks that have started, less the part of the newest that is still arriving. */
@@ -450,7 +403,7 @@ export function createRelief({ renderer, scene }) {
       shared.uGlow.value = glow.level; shared.uSpeed.value = glow.speed; shared.uReach.value = glow.reach;
       shared.uHeight.value = (settings.reliefHeight ?? 100) / 100; shared.uLines.value = (settings.reliefLines ?? 100) / 100;
       if (glow.level > 0) for (let i = 0; i < PAST; i++) shared.uPast.value[i] = bassAt(A, time - i / PAST_RATE);
-      for (const [name, key] of [['uLow', 'low'], ['uMid', 'mid'], ['uHigh', 'high'], ['uText', 'text'], ['uGuide', 'guides']]) shared[name].value.fromArray(palette.rgb[key]);
+      for (const [name, key] of [['uLow', 'low'], ['uMid', 'mid'], ['uHigh', 'high'], ['uText', 'text']]) shared[name].value.fromArray(palette.rgb[key]);
     },
     /** Draws what the drawings show. The picture fades out towards the text above
      * and below it, where there is any; `textTop` is where the lower text begins. */

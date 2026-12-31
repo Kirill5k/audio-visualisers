@@ -1,5 +1,5 @@
-// What the 3D visualisers of Atlas Mix have in common: they follow the mix in
-// spectra, look at it through a camera that can be moved, and end on a view of the
+// What a 3D visualiser of Atlas Mix needs around its picture: it follows the mix in
+// spectra, looks at it through a camera that can be moved, and ends on a view of the
 // whole mix.
 import { H, W } from '../atlas-suite/suite-draw.js';
 import { countLabel, mixOf } from './mix-grid.js';
@@ -7,28 +7,25 @@ import { bassAt, smooth } from './mix-model.js';
 import { createRelief } from './relief-engine.js';
 import { closing, spectraOf, viewOf } from './relief-model.js';
 
-const DEGREES = 180 / Math.PI;
-const ROOM = { share: .945, top: 88 };     // how large pictures are above a stack, and the height that stays in place
+const DEGREES = 180 / Math.PI, BLOOM = .5;
+const ROOM = { share: .945, top: 88 };     // how large pictures are above the text, and the height that stays in place
 
-/** `word` is what the picture calls a track, and `names` where the playing one's name
- * stands (see mix-scene.js). `create(relief, tools)` gives:
+/** `word` is what the picture calls a track. `create(relief, { settings })` gives:
  * - `prepare(spectra, env)`: what the picture builds once for a mix; its `extra`
  *   gives every track four numbers for the shaders;
  * - `camera(state)`: where the picture is seen from (see `look` in the engine);
  * - `draw(state)`: shows the drawings of a moment;
- * - `rest(line)`: draws the empty picture, with lines through points in space;
- * - `paint(painter, state, env)`: lines of its own in the 1920 × 1080 frame;
- * - `write(state, env)` and `note(state)`: text of its own, and in the header. */
-export const reliefPicture = ({ id, name, word, names = 'stack', bloom = .5, create }) => ({
-  id, name, names, solid: true,
-  create({ settings, renderer, scene, board }) {
-    const relief = createRelief({ renderer, scene }), picture = create(relief, { settings, board });
+ * - `rest(line)`: draws the empty picture, with lines through points in space. */
+export const reliefPicture = ({ id, name, word, create }) => ({
+  id, name, names: 'stack', solid: true,
+  create({ settings, renderer, scene }) {
+    const relief = createRelief({ renderer, scene }), picture = create(relief, { settings });
     let built = null;
 
-    /** Points the camera. Above the two lines of a stack the picture is smaller. */
+    /** Points the camera. The picture is a little smaller, for the text below it. */
     function look(from, view) {
-      const share = names === 'stack' ? ROOM.share : 1, { x = W / 2, y = H / 2, fov } = from;
-      relief.look({ ...from, x: mixOf(W / 2, x, share), y: mixOf(ROOM.top, y, share), fov: 2 * DEGREES * Math.atan(Math.tan(fov / 2 / DEGREES) / share) }, view);
+      const { share, top } = ROOM, { x = W / 2, y = H / 2, fov } = from;
+      relief.look({ ...from, x: mixOf(W / 2, x, share), y: mixOf(top, y, share), fov: 2 * DEGREES * Math.atan(Math.tan(fov / 2 / DEGREES) / share) }, view);
     }
 
     function update(env) {
@@ -53,13 +50,13 @@ export const reliefPicture = ({ id, name, word, names = 'stack', bloom = .5, cre
       look(picture.camera(state), view);
       relief.begin(env, now, index - 1 + state.settled(2));
       picture.draw(state);
-      relief.render(env, bloom);
+      relief.render(env, BLOOM);
       return state;
     }
 
     function paint(painter, state, env) {
       const { palette, settings } = env;
-      if (!state.idle) { picture.paint?.(painter, state, env); return; }
+      if (!state.idle) return;
       const alpha = .3 * Math.min(2, (settings.gridOpacity ?? .24) / .24);
       picture.rest((points, share = 1) => {
         const seen = points.map(point => relief.project(...point));
@@ -69,17 +66,12 @@ export const reliefPicture = ({ id, name, word, names = 'stack', bloom = .5, cre
 
     return {
       update, paint,
-      write(state, env) { if (!state.idle) picture.write?.(state, env); },
-      meta: state => [countLabel(word, state.spectra.parts, state.index), picture.note?.(state)].filter(Boolean).join('  ·  '),
-      dispose() { picture.dispose?.(); relief.dispose(); },
+      meta: state => countLabel(word, state.spectra.parts, state.index),
+      dispose() { relief.dispose(); },
       info: state => state.idle ? { idle: true } : { part: state.index, parts: state.count, end: state.end, ...relief.getInfo() },
     };
   },
 });
-
-/** A track's colour, as 0–1 channels or for text. */
-export const toneOf = ({ tint }, rgb) => [0, 1, 2].map(i => tint[0] * rgb.low[i] + tint[1] * rgb.mid[i] + tint[2] * rgb.high[i]);
-export const inkOf = (part, rgb) => `rgb(${toneOf(part, rgb).map(value => Math.round(value * 255)).join(' ')})`;
 
 const TAU = Math.PI * 2;
 /** Points around a circle, or part of one, that `at(angle)` puts into space. */
