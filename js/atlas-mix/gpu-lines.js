@@ -39,6 +39,14 @@ export function createInk(capacity = 1 << 14) {
   };
 }
 
+/** `count` lines of `points` points each that are there from the start, for a `place`
+ * that puts them somewhere: x runs from 0 to 1 along a line, z is its number. */
+export function threads(count, points) {
+  const ink = createInk(count * points);
+  for (let line = 0; line < count; line++) for (let i = 0; i < points; i++) ink.add(i / (points - 1), 0, line, -1, [0, 0, 0], 1, 0, i < points - 1);
+  return ink.finish();
+}
+
 const COMMON = `
   uniform vec2 uRes;
   uniform float uScale, uNow, uPulse, uPast[${PAST}];

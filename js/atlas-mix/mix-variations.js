@@ -7,11 +7,14 @@ import garden from './variations/garden.js';
 import ink from './variations/ink.js';
 import plume from './variations/plume.js';
 import polaris from './variations/polaris.js';
+import pool from './variations/pool.js';
 import print from './variations/print.js';
 import rings from './variations/rings.js';
+import roto from './variations/roto.js';
 import sand from './variations/sand.js';
 import seed from './variations/seed.js';
 import seismic from './variations/seismic.js';
+import silk from './variations/silk.js';
 import vessel from './variations/vessel.js';
 import zodiac from './variations/zodiac.js';
 
@@ -54,4 +57,10 @@ export const VARIATIONS = Object.freeze({
     'A chart of the whole mix. Every track is a constellation of its strongest notes, and every star flares when its own note sounds.'),
   archipelago: mix(archipelago, 'Archipelago', 'Sea chart / One island per track',
     'Every track raises an island from the sea. The camera sails from one to the next, and ends on a chart of them all.'),
+  pool: mix(pool, 'Pool', 'Light on water / Ripples from the bass',
+    'The net of light on the floor of a pool. Every kick shakes it into another pattern for a moment and sends out a ripple, and every track has waves from other directions.'),
+  roto: mix(roto, 'Roto', 'Turning circles / One per beat',
+    'Every beat adds a circle in the middle and pushes the others outwards, loud ones thicker. None is quite centred, so together they turn like a funnel.'),
+  silk: mix(silk, 'Silk', 'Threads / One note each',
+    'One band of threads that the sound runs along. Kicks lift its edge, every thread lights up on its own note, and every track folds the band another way.'),
 });

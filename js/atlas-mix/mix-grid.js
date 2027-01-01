@@ -173,6 +173,21 @@ export function countLabel(word, parts, index) {
   return parts[index].number ? `${word} ${parts[index].number} OF ${tracks}` : 'INTRO';
 }
 
+/** The playing track, the one before it, and how far (0–1) a picture has gone over
+ * from that one. It takes `seconds`, or less in a track that is too short for them. */
+export function turnTo(grid, time, seconds) {
+  const index = grid.partAt(time), { start, end } = grid.parts[index];
+  return { index, before: Math.max(0, index - 1), share: index ? smooth((time - start) / Math.max(1e-6, Math.min(seconds, (end - start) * .8))) : 1 };
+}
+/** Numbers every track has of its own, on their way from the last track's to the
+ * playing one's. `make(random)` returns them for one track. */
+export function between({ index, before, share }, seed, make) {
+  const from = make(randomFrom(seed + before * 17)), to = make(randomFrom(seed + index * 17));
+  return to.map((value, i) => mixOf(from[i], value, share));
+}
+/** The same for a track's shares of the three colours. */
+export const sharesAt = (grid, { index, before, share }) => grid.parts[index].shares.map((value, i) => mixOf(grid.parts[before].shares[i], value, share));
+
 /** Rises over the last half minute of a mix, so the finished picture is seen at
  * its best before the video ends. */
 export const finale = (duration, time) => smooth((time - duration + Math.min(30, duration * .1)) / Math.min(18, duration * .06));

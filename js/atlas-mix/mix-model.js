@@ -18,6 +18,14 @@ export const SEED_DEFAULTS = Object.freeze({ seedSize: 100, seedWhole: false });
 export const SAND_DEFAULTS = Object.freeze({ sandGrains: 100, sandThrow: 100, sandPlates: true });
 /** `zodiacWhole`: whether every constellation so far is always in view. */
 export const ZODIAC_DEFAULTS = Object.freeze({ zodiacStars: 100, zodiacLines: 100, zodiacWhole: false });
+/** `poolCells`: size of the net of light; `poolShake`: how far a kick pulls it out of
+ * its pattern; `poolRipples`: how high the rings are that follow. */
+export const POOL_DEFAULTS = Object.freeze({ poolCells: 100, poolDepth: 100, poolShake: 100, poolRipples: 100 });
+/** `rotoDepth`: how far the circles are off centre; `rotoTurn`: beats to one turn. */
+export const ROTO_DEFAULTS = Object.freeze({ rotoDepth: 100, rotoLines: 100, rotoTurn: 8 });
+/** `silkCrossing`: seconds a sound takes from one side to the other; `silkWaves`: every
+ * thread draws the waveform of its part of the sound. */
+export const SILK_DEFAULTS = Object.freeze({ silkWaves: false, silkWaveHeight: 100, silkFolds: 100, silkLines: 100, silkCrossing: 3 });
 export const BPM_RANGE = Object.freeze({ min: 20, max: 400 });
 
 const BANDS = 3;
@@ -56,6 +64,45 @@ export function bassAt(A, time) {
   if (!(at >= 0) || at > last) return 0;
   const i = Math.floor(at);
   return bass[i] + (bass[Math.min(last, i + 1)] - bass[i]) * (at - i);
+}
+
+/** The sound as something soft can follow it, three values for every fiftieth of a
+ * second: the bass and the mids, where each kick swells and sinks over a tenth of a
+ * second or two, and the jolt, which is what is new in the bass. A kick after a quiet
+ * moment gives a strong one that dies away within half a second or so, a bass note
+ * that goes on and on gives none. */
+export const SOFT_RATE = 50, SOFT = 3;
+const SOFT_BELLS = [.072, .04], SOFT_GAIN = [1.25, 1];
+const USUAL = 1, JOLT = 2.2, SETTLE = .2; // seconds the bass is compared with, strength, seconds to lose two thirds
+export const softLevels = A => once(A, 'soft-levels', () => {
+  const samples = A.levels.length / BANDS, count = Math.ceil(A.duration * SOFT_RATE) + 2, out = new Float32Array(count * SOFT);
+  SOFT_BELLS.forEach((width, band) => {
+    const wide = Math.ceil(width * 3 * A.levelRate), step = A.levelRate / SOFT_RATE;
+    for (let i = 0; i < count; i++) {
+      const middle = i * step;
+      let sum = 0, weight = 0;
+      for (let k = Math.ceil(middle - wide); k <= middle + wide; k++) {
+        const share = Math.exp(-.5 * ((k - middle) / (width * A.levelRate)) ** 2);
+        weight += share;
+        if (k >= 0 && k < samples) sum += share * A.levels[k * BANDS + band];
+      }
+      out[i * SOFT + band] = Math.min(1, SOFT_GAIN[band] * sum / weight / 255);
+    }
+  });
+  const before = USUAL * SOFT_RATE, keep = Math.exp(-1 / SETTLE / SOFT_RATE), jolts = new Float32Array(count);
+  let sum = 0, jolt = 0;
+  for (let i = 0; i < count; i++) {
+    const level = out[i * SOFT];
+    jolts[i] = jolt = Math.max(clamp(JOLT * (level - sum / before)), jolt * keep);
+    sum += level - (i >= before ? out[(i - before) * SOFT] : 0);
+  }
+  for (let i = 0; i < count; i++) out[i * SOFT + 2] = (jolts[Math.max(0, i - 1)] + 2 * jolts[i] + jolts[Math.min(count - 1, i + 1)]) / 4;
+  return out;
+});
+/** The soft bass at a time, 0–1. */
+export function swellAt(A, time) {
+  const list = softLevels(A), at = clamp(time * SOFT_RATE, 0, list.length / SOFT - 2), i = Math.floor(at);
+  return list[i * SOFT] + (list[(i + 1) * SOFT] - list[i * SOFT]) * (at - i);
 }
 
 /** The mix split at its track starts. Audio before the first start is an

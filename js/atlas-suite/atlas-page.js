@@ -12,9 +12,10 @@ const COLOR_PRESETS = Object.fromEntries(Object.entries(PULSE_COLOR_PRESETS).map
   name, colors: { ...colors, colorTrace: colors.colorText, colorTitle: colors.colorText, colorArtist: colors.colorText },
 }]));
 export const COLORS = COLOR_PRESETS.atlas.colors;
-// The number row, from left to right, picks the variations in switcher order.
-const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '−', '='];
-const CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal'];
+// The number row, from left to right, and then the keys beside P pick the variations
+// in switcher order.
+const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '−', '=', '[', ']', '\\'];
+const CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal', 'BracketLeft', 'BracketRight', 'Backslash'];
 
 /** `settings` is the page's one settings object; its `variation` and `setlist`
  * are kept here. `variations` are listed in switcher order, the first one shown

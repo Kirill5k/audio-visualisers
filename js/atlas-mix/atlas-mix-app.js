@@ -2,7 +2,9 @@ import { createSpectralPlayer } from '../terrain/spectral-player.js';
 import { createAtlasPage, COLORS } from '../atlas-suite/atlas-page.js';
 import { connectMixControls } from './mix-controls.js';
 import { GLOW_DEFAULTS, textSettings } from './mix-frame.js';
-import { GARDEN_DEFAULTS, PLUME_DEFAULTS, POLARIS_DEFAULTS, RINGS_DEFAULTS, SAND_DEFAULTS, SEED_DEFAULTS, SEISMIC_DEFAULTS, ZODIAC_DEFAULTS } from './mix-model.js';
+import {
+  GARDEN_DEFAULTS, PLUME_DEFAULTS, POLARIS_DEFAULTS, POOL_DEFAULTS, RINGS_DEFAULTS, ROTO_DEFAULTS, SAND_DEFAULTS, SEED_DEFAULTS, SEISMIC_DEFAULTS, SILK_DEFAULTS, ZODIAC_DEFAULTS,
+} from './mix-model.js';
 import { ANALYSES, VARIATIONS } from './mix-variations.js';
 import { ISLAND_DEFAULTS, RELIEF_DEFAULTS, VIEW_DEFAULTS, VIEW_RANGES } from './relief-model.js';
 
@@ -11,7 +13,7 @@ const VIEW_KEYS = Object.keys(VIEW_DEFAULTS);
 // The settings of a single visualiser are named after it.
 const OWN_DEFAULTS = {
   ...SEISMIC_DEFAULTS, ...RINGS_DEFAULTS, ...POLARIS_DEFAULTS, ...GARDEN_DEFAULTS, ...PLUME_DEFAULTS, ...SEED_DEFAULTS,
-  ...SAND_DEFAULTS, ...ZODIAC_DEFAULTS, ...RELIEF_DEFAULTS, ...ISLAND_DEFAULTS,
+  ...SAND_DEFAULTS, ...ZODIAC_DEFAULTS, ...RELIEF_DEFAULTS, ...ISLAND_DEFAULTS, ...POOL_DEFAULTS, ...ROTO_DEFAULTS, ...SILK_DEFAULTS,
 };
 
 // One settings object for every visualiser.
@@ -48,7 +50,7 @@ window.atlasMix = await createSpectralPlayer({
     // ── Glow and each picture's own ─────────────────────────────────────────
     /** Controls that do nothing for now are switched off. */
     function syncControls() {
-      for (const [id, on] of [['pulseLevel', settings.glowPulses], ['pulseReach', settings.glowPulses], ['pulseSpeed', settings.glowPulses], ['seismicBars', settings.seismicFixed], ['lightsLevel', settings.northernLights]]) {
+      for (const [id, on] of [['pulseLevel', settings.glowPulses], ['pulseReach', settings.glowPulses], ['pulseSpeed', settings.glowPulses], ['seismicBars', settings.seismicFixed], ['lightsLevel', settings.northernLights], ['silkWaveHeight', settings.silkWaves]]) {
         $(id).disabled = player.locked || !on;
         $(id).closest('.control').classList.toggle('inactive', !on);
       }
@@ -57,9 +59,11 @@ window.atlasMix = await createSpectralPlayer({
     bind('glowPulses', 'change', syncControls);
     bind('seismicFixed', 'change', syncControls);
     bind('northernLights', 'change', syncControls);
+    bind('silkWaves', 'change', syncControls);
     for (const [id, defaults] of Object.entries({
       resetGlowBtn: GLOW_DEFAULTS, resetSeismicBtn: SEISMIC_DEFAULTS, resetSkyBtn: POLARIS_DEFAULTS, resetGardenBtn: GARDEN_DEFAULTS, resetPlumeBtn: PLUME_DEFAULTS,
       resetSeedBtn: SEED_DEFAULTS, resetSandBtn: SAND_DEFAULTS, resetZodiacBtn: ZODIAC_DEFAULTS, resetReliefBtn: { ...RELIEF_DEFAULTS, ...ISLAND_DEFAULTS },
+      resetPoolBtn: POOL_DEFAULTS, resetRotoBtn: ROTO_DEFAULTS, resetSilkBtn: SILK_DEFAULTS,
     })) bind(id, 'click', () => restore(defaults));
 
     // ── Camera ──────────────────────────────────────────────────────────────
